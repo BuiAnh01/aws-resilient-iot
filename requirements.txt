@@ -1,0 +1,9 @@
+# Runtime dependencies for the Python components of this project.
+# Add packages required to run the implemented applications and scripts.
+# Keep development-only tools in requirement-dev.txt.
+#
+# Install with:
+#   python -m pip install -r requirement.txt
+#
+# Add dependencies as components are implemented.
+# Do not add speculative or unused packages.

@@ -1,0 +1,30 @@
+# Local credentials and private environment
+.env
+.env.*
+!.env.example
+secrets/
+credentials/
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Local tools and generated outputs
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+node_modules/
+build/
+dist/
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+!*.example.tfvars
+.DS_Store
+Thumbs.db
+
+# Evidence is intentionally NOT ignored: review and redact before committing.

@@ -1,0 +1,10 @@
+# Development dependencies shared by project contributors.
+# Examples include testing, linting, formatting, and debugging tools.
+# Packages required by application code belong in requirement.txt.
+#
+# Install runtime and development dependencies with:
+#   python -m pip install -r requirement-dev.txt
+
+-r requirement.txt
+
+# Add development-only packages below as needed.
