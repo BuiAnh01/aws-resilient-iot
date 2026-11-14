@@ -79,7 +79,7 @@ def load_inventory_devices(document: dict, env: str) -> dict:
 
 
 def validate_body(body: str, devices: dict, env: str) -> tuple[dict, dict, str]:
-    # ── Chốt 1: Check vỏ phong bì SQS Envelope & Kích thước (< 16 KiB) ──
+    # -- Gate 1: Check SQS envelope structure & size ceiling (< 16 KiB) --
     if not isinstance(body, str) or len(body.encode("utf-8")) > 16384:
         raise InvalidMessage("Oversized SQS message body (> 16 KiB)")
     envelope = strict_json_loads(body)
@@ -87,7 +87,7 @@ def validate_body(body: str, devices: dict, env: str) -> tuple[dict, dict, str]:
     if set(envelope.keys()) != expected_envelop_keys:
         raise InvalidMessage(f"Unexpected rule envelope structure. Expected: {expected_envelop_keys}")
 
-    # ── Chốt 2: Bóc base64 & check kích thước payload thô (< 2048 bytes) ──
+    # -- Gate 2: Decode base64 & verify raw wire payload size (< 2048 bytes) --
     try:
         wire = base64.b64decode(envelope["payload_b64"], validate=True)
         if len(wire) >= 2048:
@@ -99,47 +99,82 @@ def validate_body(body: str, devices: dict, env: str) -> tuple[dict, dict, str]:
     if next(VALIDATOR.iter_errors(payload), None) is not None:
         raise InvalidMessage("Payload violates telemetry-v1 schema contract")
 
+    # =========================================================================
+    # Group A: Mandatory Checks
+    # =========================================================================
+    # 1. Device inventory lookup and environment matching
     device_id = payload["device_id"]
     entry = devices.get(device_id)
     if entry is None or entry.get("env") != env:
         raise InvalidMessage(f"Unprovisioned or environment mismatched device: {device_id}")
-    
+
+    # 2. Zero-trust identity cross-check (envelope client_id must match inventory)
     if envelope["client_id"] != entry["client_id"]:
         raise InvalidMessage("Trusted client_id does not match device inventory")
-    
-    # Khớp topic: cc/{env}/{device_id}/telemetry
+
+    # 3. Topic pattern alignment: cc/{env}/{device_id}/telemetry
     expected_topic = f"cc/{env}/{device_id}/telemetry"
     if envelope["topic"] != expected_topic:
         raise InvalidMessage(f"Topic mismatch: got {envelope['topic']}, expected {expected_topic}")
-    
-    if (entry.get("source") == "simulated") != (payload["power_profile"] == "simulated"):
-        raise InvalidMessage("Power profile disagrees with trusted inventory source")
 
+    # 4. Ingestion rule metadata validation
     received_ms = envelope["rule_received_ms"]
     if not isinstance(received_ms, int) or received_ms < 0:
         raise InvalidMessage("Invalid rule_received_ms timestamp")
     received_utc = datetime.fromtimestamp(received_ms / 1000, UTC).isoformat().replace("+00:00", "Z")
 
-    # 5.2 Kiểm tra giờ publish
+    # =========================================================================
+    # Group B: Conditional Checks
+    # =========================================================================
+    # 1. Source power profile consistency check (simulated vs real device)
+    if (entry.get("source") == "simulated") != (payload["power_profile"] == "simulated"):
+        raise InvalidMessage("Power profile disagrees with trusted inventory source")
+
+    # =========================================================================
+    # Group C: Optional Checks (Validate strictly when present)
+    # =========================================================================
+    # 1. Optional publish timestamp validation (must be valid UTC 'Z' if present)
     if payload["publish_ts"] is not None:
         parse_utc_timestamp(payload["publish_ts"])
 
-    # 5.3 Duyệt từng mẫu đo trong gói tin
+    # Iterate through each sample to enforce mandatory, conditional, and optional constraints
     seen_sequences = set()
     for sample in payload["samples"]:
-        # Chuyển chuỗi "seq" thành số nguyên và check không vượt trần uint64
+        # Group A (Mandatory): Sequence bounds 0 <= seq <= 2^64 - 1
         seq = int(sample["seq"])
         if seq > UINT64_MAX:
             raise InvalidMessage("Sequence number exceeds uint64 max")
+        # Group A (Mandatory): Intra-packet duplicate sequence check
         if seq in seen_sequences:
             raise InvalidMessage(f"Duplicate sequence number within packet: {seq}")
         seen_sequences.add(seq)
 
-        # Kiểm tra sample_ts nếu có
-        if sample["sample_ts"] is not None:
-            parse_utc_timestamp(sample["sample_ts"])
+        # Group B (Conditional): Status-dependent measurement requirements
+        status = sample.get("status")
+        temp = sample.get("temperature_c")
+        humidity = sample.get("humidity_pct")
+        if status == "OK":
+            if temp is None or humidity is None:
+                raise InvalidMessage("Status OK requires non-null temperature and humidity")
+        elif status == "READ_ERROR":
+            if temp is not None or humidity is not None:
+                raise InvalidMessage("Status READ_ERROR requires null temperature and humidity")
 
-        # Đảm bảo nhiệt độ và độ ẩm là số thực hữu hạn (không bị NaN hay Infinity)
+        # Group B (Conditional): Clock quality-dependent timestamp requirements
+        clock_quality = sample.get("clock_quality")
+        sample_ts = sample.get("sample_ts")
+        if clock_quality == "SYNCED":
+            if sample_ts is None:
+                raise InvalidMessage("Clock quality SYNCED requires non-null sample_ts")
+        elif clock_quality == "UNSYNCED":
+            if sample_ts is not None:
+                raise InvalidMessage("Clock quality UNSYNCED requires null sample_ts")
+
+        # Group C (Optional): Validate sample_ts if present (strict UTC ISO-8601 ending in 'Z')
+        if sample_ts is not None:
+            parse_utc_timestamp(sample_ts)
+
+        # Group C (Optional): Validate measurements if present (must be finite floating numbers)
         for field in ("temperature_c", "humidity_pct"):
             val = sample[field]
             if val is not None and not math.isfinite(val):

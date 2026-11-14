@@ -21,8 +21,8 @@ typedef enum {
 /* Single measurement representation in memory */
 typedef struct {
     uint64_t seq;                 /* Monotonic non-reusable sequence allocated from NVS */
-    int32_t temperature_milli_c;  /* Milli-Celsius (e.g. 28400 -> 28.4 C) */
-    int32_t humidity_milli_pct;   /* Milli-percent (e.g. 65200 -> 65.2 %) */
+    float temperature_milli_c;  /* Milli-Celsius (e.g. 28400 -> 28.4 C) */
+    float humidity_milli_pct;   /* Milli-percent (e.g. 65200 -> 65.2 %) */
     bool read_ok;                 /* true if I2C sensor read succeeded */
     bool clock_synced;            /* true if SNTP time sync succeeded */
     int64_t sample_epoch_s;       /* Unix epoch timestamp in seconds, 0 if UNSYNCED */
