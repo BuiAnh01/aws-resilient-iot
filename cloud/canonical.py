@@ -27,5 +27,5 @@ def canonical_sample_bytes(device_id: str, sample: dict) -> bytes:
 
 
 def compute_sample_hash(device_id: str, sample: Dict[str, Any]) -> str:
-    """Trả về chuỗi mã băm SHA-256 hex 64 ký tự của sample đã chuẩn hóa."""
+    """Return 64-character hex SHA-256 digest of canonical sample bytes."""
     return hashlib.sha256(canonical_sample_bytes(device_id, sample)).hexdigest()
