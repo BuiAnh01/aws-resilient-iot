@@ -5,7 +5,7 @@
 - **producer:** Member B
 - **reviewer:** Member C
 - **artifact_path:** dist/consumer.zip
-- **artifact_sha256:** FE72F1A8B56A57744A4A2A2AC1BBA7914DF111F0BE79FB66EA9D7FE29A5C031E
+- **artifact_sha256:** 62834AF0D18E690F92F4A2272E8FF6CA90606041D1EAF0888F8ED9D6A907888D
 - **runtime:** python3.11
 - **architecture:** x86_64
 - **handler:** cloud.consumer.lambda_handler
