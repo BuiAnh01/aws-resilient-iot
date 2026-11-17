@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "device_id": "esp32-01",
+  "boot_id": "boot-20261104-001",
+  "publish_ts": "2026-11-04T15:50:00Z",
+  "power_profile": "P0",
+  "samples": [
+    {
+      "seq": "1024",
+      "sample_ts": "2026-11-04T15:50:00Z",
+      "clock_quality": "SYNCED",
+      "status": "OK",
+      "temperature_c": 28.4,
+      "humidity_pct": 65.2
+    }
+  ]
+}
