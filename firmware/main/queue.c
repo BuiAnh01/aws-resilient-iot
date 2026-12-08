@@ -1,6 +1,7 @@
 #include "queue.h"
 
 #include <string.h>
+#include <stdbool.h>
 
 //init queue
 esp_err_t queue_init(sample_queue_t *queue)
@@ -95,5 +96,39 @@ esp_err_t queue_peek_batch(
     }
 
     *out_count = number;
+    return ESP_OK;
+}
+
+esp_err_t queue_remove_acked(sample_queue_t *queue,
+                             const sample_t *batch, size_t batch_count)
+{
+    if (!queue || !batch || batch_count == 0 ||
+        batch_count > SAMPLE_QUEUE_BATCH_MAX) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    for (size_t i = 1; i < batch_count; i++) {
+        if (batch[i].seq <= batch[i - 1].seq) return ESP_ERR_INVALID_ARG;
+    }
+    // Dồn mẫu chưa ACK theo thứ tự logic trong ring, giữ nguyên head.
+    // Vị trí đích luôn ở trước vị trí nguồn nên không đè mẫu chưa duyệt.
+    size_t kept = 0;
+    const size_t original_count = queue->count;
+    for (size_t i = 0; i < original_count; i++) {
+        size_t source = (queue->head + i) % SAMPLE_QUEUE_CAPACITY;
+        bool acked = false;
+        for (size_t j = 0; j < batch_count; j++) {
+            if (queue->items[source].seq == batch[j].seq) {
+                acked = true;
+                break;
+            }
+        }
+        if (!acked) {
+            queue->items[(queue->head + kept) % SAMPLE_QUEUE_CAPACITY] =
+                queue->items[source];
+            kept++;
+        }
+    }
+    queue->count = kept;
+    if (kept == 0) queue->head = 0;
     return ESP_OK;
 }

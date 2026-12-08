@@ -35,3 +35,6 @@ dist/
 Thumbs.db
 
 # Evidence is intentionally NOT ignored: review and redact before committing.
+
+# ESP-IDF managed dependencies are restored using the tracked lock file.
+firmware/managed_components/

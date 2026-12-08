@@ -10,7 +10,7 @@
 
 ## 1. Architectural Invariants & Constraints
 
-1. **Maximum Payload Size:** The raw UTF-8 JSON wire payload transmitted over MQTT must **never exceed 2048 bytes (2 KiB)**.
+1. **Maximum Payload Size:** The current consumer rejects lengths **>= 2048 bytes**. Firmware therefore emits at most **2047 wire bytes**, with a separate NUL terminator in its 2048-byte C buffer. This matches `cloud/validation.py`.
 2. **Publish Topic & QoS:**
    - MQTT Topic: `cc/{env}/{device_id}/telemetry` (e.g., `cc/dev/esp32-01/telemetry`).
    - QoS Level: **QoS 1** (At-least-once delivery with broker PUBACK).
@@ -81,3 +81,12 @@ $$\text{Canonical Object} = \{\text{"clock\_quality"}, \text{"device\_id"}, \tex
 - **New Sample:** `(device_id, seq)` not found in DynamoDB $\to$ Insert into DynamoDB and append to S3 Raw.
 - **Duplicate Sample:** `(device_id, seq)` exists and hash matches $\to$ Acknowledge SQS message, skip writes (Idempotent OK).
 - **Conflicting Sample:** `(device_id, seq)` exists but hash differs $\to$ Emit error metric and forward packet to Dead-Letter Queue (DLQ).
+
+## 5. Firmware integration notes (T1.4)
+
+- `firmware/main/sample.h` includes this directory's `telemetry.h`; there is one shared `sample_t`, using integer milli-units and frozen measurement time/clock quality.
+- The firmware encoder is `firmware/main/telemetry.c/.h`. It serializes milli-units as JSON numbers in Celsius/percent and `seq` as a decimal string.
+- `publish_ts` may change between attempts. The canonical sample fields remain unchanged, including samples measured before NTP synchronization.
+- Delivery owns the queue on the application task. MQTT callbacks enqueue events and never delete samples. ACK matching requires both packet ID and the per-client session token.
+- `transport_connect`, `transport_publish`, and `transport_next_event` share an absolute monotonic deadline. Potentially blocking MQTT APIs run on a worker; the application stops waiting at the deadline and requests cancellation. FreeRTOS scheduling and worker cleanup are not hard real-time guarantees and must be measured on the actual board.
+- Configuration and tests: see `firmware/T1_4_TEST.md`. The previous READY evidence is B's handoff record, not proof that this integrated firmware passed a live bench run.

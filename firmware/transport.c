@@ -1,129 +1,345 @@
 #include "transport.h"
+#include <inttypes.h>
 #include <string.h>
+#include <time.h>
+#include "esp_event.h"
 #include "esp_log.h"
+#include "esp_netif.h"
+#include "esp_netif_sntp.h"
 #include "esp_timer.h"
+#include "esp_wifi.h"
 #include "mqtt_client.h"
+#include "nvs_flash.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
-#include "freertos/semphr.h"
+#include "freertos/task.h"
+#include "network_config.h" // Sinh từ config local; không ghi secret vào Git.
 
-static const char *TAG = "TRANSPORT";
+static const char *TAG = "transport";
+#define WIRE_CAPACITY 2048
 
-#define MAX_PAYLOAD_SIZE 2048
-#define EVENT_QUEUE_DEPTH 10
+typedef enum { REQUEST_CONNECT, REQUEST_PUBLISH } request_kind_t;
+typedef struct {
+    request_kind_t kind;
+    uint32_t id;
+    uint32_t generation;
+    int64_t deadline;
+    size_t size;
+    char payload[WIRE_CAPACITY];
+} request_t;
+typedef struct {
+    uint32_t id;
+    transport_result_t result;
+    publish_token_t token;
+} response_t;
 
-static esp_mqtt_client_handle_t s_mqtt_client = NULL;
-static uint64_t s_current_sessions = 0;
-static bool s_is_connected = false;
-static QueueHandle_t s_event_queue = NULL;
-static SemaphoreHandle_t s_lock = NULL;
-static char s_payload_copy_buffer[MAX_PAYLOAD_SIZE];
+static QueueHandle_t requests, responses, events;
+static portMUX_TYPE state_lock = portMUX_INITIALIZER_UNLOCKED;
+static bool connected, failed, clock_valid, network_active;
+static uint32_t generation, request_id;
+static uint64_t session_counter;
+// Mỗi client chỉ thuộc MỘT session; không đổi nhãn khi có reconnect.
+// Worker destroy client cũ xong mới ghi lại context này.
+typedef struct { uint64_t session; } client_context_t;
+static client_context_t client_context;
+static esp_mqtt_client_handle_t client;
 
-static int64_t get_monotonic_time_ms(void) {
-    return esp_timer_get_time() / 1000;
+int64_t transport_now_ms(void) { return esp_timer_get_time() / 1000; }
+
+void transport_clock(bool *synced, int64_t *epoch_s)
+{
+    portENTER_CRITICAL(&state_lock);
+    bool valid = clock_valid;
+    portEXIT_CRITICAL(&state_lock);
+    if (synced) *synced = valid;
+    if (epoch_s) *epoch_s = valid ? (int64_t)time(NULL) : 0;
 }
 
-static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_t event_id, void *event_data) {
-    esp_mqtt_event_handle_t event = (esp_mqtt_event_handle_t)event_data;
+// Làm tròn xuống: không cố chờ thêm một tick sau deadline.
+static TickType_t remaining_ticks(int64_t deadline)
+{
+    int64_t left = deadline - transport_now_ms();
+    return left > 0 ? pdMS_TO_TICKS(left) : 0;
+}
 
-    switch ((esp_mqtt_event_id_t)event_id) {
-    case MQTT_EVENT_CONNECTED:
-        ESP_LOGI(TAG, "MQTT TLS connected to AWS IoT Core");
-        xSemaphoreTake(s_lock, portMAX_DELAY);
-        s_is_connected = true;
-        s_current_sessions++; // Tăng session mới khi kết nối lại
-        xSemaphoreGive(s_lock);
-        break;
+static bool current(const request_t *request)
+{
+    portENTER_CRITICAL(&state_lock);
+    bool valid = request->generation == generation;
+    portEXIT_CRITICAL(&state_lock);
+    return valid && transport_now_ms() < request->deadline;
+}
 
-    case MQTT_EVENT_DISCONNECTED:
-        ESP_LOGW(TAG, "MQTT disconnected");
-        xSemaphoreTake(s_lock, portMAX_DELAY);
-        s_is_connected = false;
-        xSemaphoreGive(s_lock);
-        if (s_event_queue != NULL) {
-            transport_event_t evt = { .kind = TRANSPORT_EVENT_ERROR, .session = s_current_sessions, .packet_id = -1 };
-            xQueueSend(s_event_queue, &evt, 0);
-        }
-        break;
+static void on_sync(struct timeval *value)
+{
+    (void)value;
+    portENTER_CRITICAL(&state_lock);
+    clock_valid = true;
+    portEXIT_CRITICAL(&state_lock);
+}
 
-    case MQTT_EVENT_PUBLISHED:
-        ESP_LOGI(TAG, "Received PUBACK from broker, msg_id=%d", event->msg_id);
-        if (s_event_queue != NULL) {
-            transport_event_t evt = { .kind = TRANSPORT_EVENT_PUBACK, .session = s_current_sessions, .packet_id = event->msg_id };
-            xQueueSend(s_event_queue, &evt, 0);
-        }
-        break;
-
-    default:
-        break;
+static void on_wifi(void *arg, esp_event_base_t base, int32_t id, void *data)
+{
+    (void)arg; (void)data;
+    portENTER_CRITICAL(&state_lock);
+    bool active = network_active;
+    portEXIT_CRITICAL(&state_lock);
+    if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED && active) {
+        wifi_event_sta_disconnected_t *disconnected = data;
+        ESP_LOGW(TAG, "WiFi disconnected reason=%u", (unsigned)disconnected->reason);
+        // Không có vòng retry vô hạn trên task ứng dụng.
+        esp_wifi_connect();
+    }
+    if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP && active) {
+        ESP_LOGI(TAG, "WiFi got IP; starting SNTP");
+        // Bắt đầu/restart SNTP sau khi có IP, tránh gửi DNS trước khi có mạng.
+        esp_netif_sntp_start();
     }
 }
 
-transport_result_t transport_connect(int64_t deadline_ms) {
-    if (get_monotonic_time_ms() >= deadline_ms) return TRANSPORT_TIMEOUT;
-    if (s_lock == NULL) s_lock = xSemaphoreCreateMutex();
-    if (s_event_queue == NULL) s_event_queue = xQueueCreate(EVENT_QUEUE_DEPTH, sizeof(transport_event_t));
-
-    if (s_mqtt_client == NULL) {
-        // Cấu hình endpoint và chứng chỉ (load từ NVS hoặc header cấu hình ngoài Git)
-        const esp_mqtt_client_config_t mqtt_cfg = {
-            .broker.address.uri = "mqtts://YOUR_AWS_IOT_ENDPOINT:8883",
-            // .broker.verification.certificate = (const char *)server_root_ca_pem,
-            // .credentials.authentication.certificate = (const char *)client_cert_pem,
-            // .credentials.authentication.key = (const char *)client_key_pem,
+static void on_mqtt(void *arg, esp_event_base_t base, int32_t id, void *data)
+{
+    (void)base;
+    esp_mqtt_event_handle_t event = data;
+    // Context được cấp cho chính client phát ra event, không dùng session
+    // "mới nhất" để dán nhãn ACK của client cũ.
+    uint64_t session = ((client_context_t *)arg)->session;
+    portENTER_CRITICAL(&state_lock);
+    if (id == MQTT_EVENT_CONNECTED) connected = true;
+    if (id == MQTT_EVENT_DISCONNECTED || id == MQTT_EVENT_ERROR) {
+        connected = false;
+        failed = true;
+    }
+    portEXIT_CRITICAL(&state_lock);
+    if (id == MQTT_EVENT_CONNECTED)
+        ESP_LOGI(TAG, "MQTT connected session=%" PRIu64, session);
+    if (id == MQTT_EVENT_DISCONNECTED || id == MQTT_EVENT_ERROR)
+        ESP_LOGW(TAG, "MQTT event=%ld session=%" PRIu64, (long)id, session);
+    if (id == MQTT_EVENT_PUBLISHED) {
+        transport_event_t ack = {
+            .kind = TRANSPORT_EVENT_PUBACK,
+            .session = session,
+            .packet_id = event->msg_id,
         };
-        s_mqtt_client = esp_mqtt_client_init(&mqtt_cfg);
-        if (!s_mqtt_client) return TRANSPORT_AUTH_ERROR;
-        esp_mqtt_client_register_event(s_mqtt_client, ESP_EVENT_ANY_ID, mqtt_event_handler, NULL);
-        esp_mqtt_client_start(s_mqtt_client);
+        // Nếu đầy queue event, fail closed: không giả ACK thành công.
+        if (xQueueSend(events, &ack, 0) != pdTRUE) {
+            portENTER_CRITICAL(&state_lock);
+            failed = true;
+            portEXIT_CRITICAL(&state_lock);
+        }
     }
+}
 
-    while (get_monotonic_time_ms() < deadline_ms) {
-        xSemaphoreTake(s_lock, portMAX_DELAY);
-        bool connected = s_is_connected;
-        xSemaphoreGive(s_lock);
-        if (connected) return TRANSPORT_READY;
-        vTaskDelay(pdMS_TO_TICKS(50));
+static esp_err_t network_init(void)
+{
+    // Không dùng erase để "sửa" lỗi NVS; seq_nvs cũng không bị đụng tới.
+    esp_err_t result = nvs_flash_init();
+    if (result != ESP_OK) return result;
+    result = esp_netif_init();
+    if (result != ESP_OK) return result;
+    result = esp_event_loop_create_default();
+    if (result != ESP_OK) return result;
+    if (!esp_netif_create_default_wifi_sta()) return ESP_ERR_NO_MEM;
+    wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();
+    if ((result = esp_wifi_init(&init)) != ESP_OK) return result;
+    if ((result = esp_wifi_set_storage(WIFI_STORAGE_RAM)) != ESP_OK) return result;
+    wifi_config_t wifi = {0};
+    memcpy(wifi.sta.ssid, NETWORK_WIFI_SSID, strlen(NETWORK_WIFI_SSID));
+    memcpy(wifi.sta.password, NETWORK_WIFI_PASSWORD, strlen(NETWORK_WIFI_PASSWORD));
+    if ((result = esp_wifi_set_mode(WIFI_MODE_STA)) != ESP_OK) return result;
+    if ((result = esp_wifi_set_config(WIFI_IF_STA, &wifi)) != ESP_OK) return result;
+    if ((result = esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, on_wifi, NULL)) != ESP_OK)
+        return result;
+    if ((result = esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_wifi, NULL)) != ESP_OK)
+        return result;
+    esp_sntp_config_t sntp = ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
+    sntp.sync_cb = on_sync;
+    sntp.start = false;
+    // SNTP chạy nền khi có IP, đồng hồ chỉ được đánh SYNCED sau callback thật.
+    if ((result = esp_netif_sntp_init(&sntp)) != ESP_OK) return result;
+    return esp_wifi_start();
+}
+
+static void destroy_client(void)
+{
+    if (client) {
+        // Các hàm này có thể chặn: chỉ worker gọi, không nằm trên task lấy mẫu.
+        esp_mqtt_client_stop(client);
+        esp_mqtt_client_destroy(client);
+        client = NULL;
+    }
+    portENTER_CRITICAL(&state_lock);
+    connected = false;
+    portEXIT_CRITICAL(&state_lock);
+}
+
+static transport_result_t connect_worker(const request_t *request)
+{
+    portENTER_CRITICAL(&state_lock);
+    bool ready = connected && !failed;
+    network_active = true;
+    portEXIT_CRITICAL(&state_lock);
+    if (ready) return TRANSPORT_READY;
+    destroy_client();
+    portENTER_CRITICAL(&state_lock);
+    failed = false;
+    portEXIT_CRITICAL(&state_lock);
+    esp_wifi_connect();
+    // TLS cần giờ hợp lệ để kiểm hạn chứng chỉ. Không tắt verify để né NTP.
+    while (current(request)) {
+        bool synced;
+        transport_clock(&synced, NULL);
+        if (synced) break;
+        vTaskDelay(1);
+    }
+    if (!current(request)) return TRANSPORT_TIMEOUT;
+    int64_t remaining_ms = request->deadline - transport_now_ms();
+    if (remaining_ms <= 0) return TRANSPORT_TIMEOUT;
+    // TLS qua mạng WiFi có thể mất hơn 1 giây. Giới hạn theo deadline của đợt gửi.
+    int socket_timeout_ms = remaining_ms < 5000 ? (int)remaining_ms : 5000;
+    if (session_counter == UINT64_MAX) return TRANSPORT_NETWORK_ERROR;
+    client_context.session = ++session_counter;
+    const esp_mqtt_client_config_t config = {
+        .broker.address.uri = NETWORK_MQTT_URI,
+        .broker.verification.certificate = NETWORK_ROOT_CA,
+        .credentials.client_id = NETWORK_DEVICE_ID,
+        .credentials.authentication.certificate = NETWORK_CLIENT_CERT,
+        .credentials.authentication.key = NETWORK_PRIVATE_KEY,
+        .session.protocol_ver = MQTT_PROTOCOL_V_3_1_1,
+        .session.disable_clean_session = false,
+        // Delivery điều khiển attempt; không tự reconnect rồi tái nhãn ACK cũ.
+        .network.disable_auto_reconnect = true,
+        .network.timeout_ms = socket_timeout_ms,
+        .buffer.size = 4096,
+        .outbox.limit = 4096,
+    };
+    client = esp_mqtt_client_init(&config);
+    if (!client) return TRANSPORT_AUTH_ERROR;
+    if (esp_mqtt_client_register_event(client, ESP_EVENT_ANY_ID, on_mqtt, &client_context) != ESP_OK ||
+        esp_mqtt_client_start(client) != ESP_OK) return TRANSPORT_NETWORK_ERROR;
+    while (current(request)) {
+        portENTER_CRITICAL(&state_lock);
+        ready = connected;
+        bool error = failed;
+        portEXIT_CRITICAL(&state_lock);
+        if (error) return TRANSPORT_NETWORK_ERROR;
+        if (ready) return TRANSPORT_READY;
+        vTaskDelay(1);
     }
     return TRANSPORT_TIMEOUT;
 }
 
-transport_result_t transport_publish(const char *payload, size_t size, int64_t deadline_ms, publish_token_t *token) {
-    if (!payload || !token || size == 0 || size >= MAX_PAYLOAD_SIZE) return TRANSPORT_NETWORK_ERROR;
-    if (get_monotonic_time_ms() >= deadline_ms) return TRANSPORT_TIMEOUT;
-
-    xSemaphoreTake(s_lock, portMAX_DELAY);
-    if (!s_is_connected || !s_mqtt_client) {
-        xSemaphoreGive(s_lock);
-        return TRANSPORT_NETWORK_ERROR;
+static void worker(void *arg)
+{
+    (void)arg;
+    esp_err_t init = network_init();
+    if (init != ESP_OK) ESP_LOGE(TAG, "Network init failed: %s", esp_err_to_name(init));
+    for (;;) {
+        request_t request;
+        if (xQueueReceive(requests, &request, pdMS_TO_TICKS(20)) != pdTRUE) {
+            portENTER_CRITICAL(&state_lock);
+            bool active = network_active;
+            portEXIT_CRITICAL(&state_lock);
+            if (!active) destroy_client();
+            continue;
+        }
+        response_t reply = { .id = request.id, .result = TRANSPORT_TIMEOUT };
+        if (init != ESP_OK) reply.result = TRANSPORT_NETWORK_ERROR;
+        else if (current(&request)) {
+            if (request.kind == REQUEST_CONNECT) reply.result = connect_worker(&request);
+            else {
+                portENTER_CRITICAL(&state_lock);
+                bool ready = connected && !failed;
+                portEXIT_CRITICAL(&state_lock);
+                if (ready) {
+                    // enqueue sao chép payload vào outbox, tránh publish đồng bộ
+                    // chặn socket trên task ứng dụng. Worker còn cách ly lock nội bộ.
+                    int id = esp_mqtt_client_enqueue(client, NETWORK_TOPIC,
+                        request.payload, (int)request.size, 1, 0, true);
+                    reply.result = id > 0 ? TRANSPORT_READY : TRANSPORT_NETWORK_ERROR;
+                    reply.token = (publish_token_t){client_context.session, id};
+                } else reply.result = TRANSPORT_NETWORK_ERROR;
+            }
+        }
+        // Không giao kết quả của thao tác đã quá hạn/hủy như thành công.
+        if (!current(&request)) reply.result = TRANSPORT_TIMEOUT;
+        xQueueSend(responses, &reply, 0);
     }
-
-    // 1. Copy payload vào buffer độc lập trước khi return
-    memcpy(s_payload_copy_buffer, payload, size);
-    s_payload_copy_buffer[size] = '\0';
-
-    // 2. Publish QoS 1
-    const char *topic = "cc/dev/esp32-01/telemetry";
-    int msg_id = esp_mqtt_client_publish(s_mqtt_client, topic, s_payload_copy_buffer, (int)size, 1, 0);
-    if (msg_id < 0) {
-        xSemaphoreGive(s_lock);
-        return TRANSPORT_NETWORK_ERROR;
-    }
-
-    token->session = s_current_sessions;
-    token->packet_id = msg_id;
-    xSemaphoreGive(s_lock);
-    return TRANSPORT_READY;
 }
 
-transport_result_t transport_next_event(int64_t deadline_ms, transport_event_t *event) {
-    if (!event || !s_event_queue) return TRANSPORT_NETWORK_ERROR;
-    int64_t now = get_monotonic_time_ms();
-    if (now >= deadline_ms) return TRANSPORT_TIMEOUT;
+esp_err_t transport_init(void)
+{
+    if (!NETWORK_ENABLED) {
+        ESP_LOGW(TAG, "Network disabled: create .local/firmware-network.json to enable AWS");
+        return ESP_OK;
+    }
+    requests = xQueueCreate(2, sizeof(request_t));
+    responses = xQueueCreate(4, sizeof(response_t));
+    events = xQueueCreate(16, sizeof(transport_event_t));
+    if (!requests || !responses || !events) return ESP_ERR_NO_MEM;
+    return xTaskCreate(worker, "network_worker", 8192, NULL, 4, NULL) == pdPASS
+        ? ESP_OK : ESP_ERR_NO_MEM;
+}
 
-    TickType_t wait_ticks = pdMS_TO_TICKS(deadline_ms - now);
-    if (xQueueReceive(s_event_queue, event, wait_ticks) == pdTRUE) {
-        return (event->kind == TRANSPORT_EVENT_PUBACK) ? TRANSPORT_READY : TRANSPORT_NETWORK_ERROR;
+static transport_result_t exchange(request_t *request, publish_token_t *token)
+{
+    if (!requests) return TRANSPORT_AUTH_ERROR;
+    if (transport_now_ms() >= request->deadline) return TRANSPORT_TIMEOUT;
+    request->id = ++request_id;
+    portENTER_CRITICAL(&state_lock);
+    request->generation = generation;
+    portEXIT_CRITICAL(&state_lock);
+    if (xQueueSend(requests, request, 0) != pdTRUE) return TRANSPORT_NETWORK_ERROR;
+    while (transport_now_ms() < request->deadline) {
+        response_t reply;
+        if (xQueueReceive(responses, &reply, remaining_ticks(request->deadline)) != pdTRUE)
+            return TRANSPORT_TIMEOUT;
+        if (reply.id != request->id) continue; // Kết quả trễ của request cũ.
+        if (transport_now_ms() >= request->deadline) return TRANSPORT_TIMEOUT;
+        if (token && reply.result == TRANSPORT_READY) *token = reply.token;
+        return reply.result;
     }
     return TRANSPORT_TIMEOUT;
+}
+
+transport_result_t transport_connect(int64_t deadline_ms)
+{
+    request_t request = { .kind = REQUEST_CONNECT, .deadline = deadline_ms };
+    return exchange(&request, NULL);
+}
+
+transport_result_t transport_publish(const char *payload, size_t size,
+                                     int64_t deadline_ms, publish_token_t *token)
+{
+    if (!payload || !token || size == 0 || size >= WIRE_CAPACITY)
+        return TRANSPORT_NETWORK_ERROR;
+    request_t request = { .kind = REQUEST_PUBLISH, .deadline = deadline_ms, .size = size };
+    memcpy(request.payload, payload, size); // Copy trước khi trả về, không giữ con trỏ caller.
+    return exchange(&request, token);
+}
+
+transport_result_t transport_next_event(int64_t deadline_ms, transport_event_t *event)
+{
+    if (!events || !event) return TRANSPORT_NETWORK_ERROR;
+    while (transport_now_ms() < deadline_ms) {
+        portENTER_CRITICAL(&state_lock);
+        bool error = failed;
+        portEXIT_CRITICAL(&state_lock);
+        if (error) return TRANSPORT_NETWORK_ERROR;
+        TickType_t ticks = remaining_ticks(deadline_ms);
+        if (ticks == 0) return TRANSPORT_TIMEOUT;
+        if (ticks > pdMS_TO_TICKS(20)) ticks = pdMS_TO_TICKS(20);
+        if (xQueueReceive(events, event, ticks) == pdTRUE)
+            return transport_now_ms() < deadline_ms ? TRANSPORT_READY : TRANSPORT_TIMEOUT;
+    }
+    return TRANSPORT_TIMEOUT;
+}
+
+void transport_close(void)
+{
+    portENTER_CRITICAL(&state_lock);
+    generation++; // Request cũ không được trả kết quả thành công sau lệnh hủy.
+    network_active = false;
+    connected = false;
+    portEXIT_CRITICAL(&state_lock);
 }

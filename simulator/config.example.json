@@ -1,0 +1,24 @@
+{
+  "limits": {
+    "connect_per_sec": 10,
+    "publish_per_sec": 10,
+    "parallel": 20,
+    "max_clients": 100,
+    "ramp_seconds": 300,
+    "connect_timeout": 3,
+    "puback_timeout": 3
+  },
+  "aws_dev": {
+    "approved": false,
+    "account_id": "",
+    "region": "ap-southeast-2",
+    "endpoint": "",
+    "available_connect_per_sec": 0,
+    "available_publish_per_sec": 0,
+    "available_max_clients": 0,
+    "quota_evidence": "",
+    "generator_evidence": "",
+    "budget_evidence": "",
+    "pipeline_evidence": ""
+  }
+}

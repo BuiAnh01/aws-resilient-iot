@@ -30,3 +30,6 @@ Mong đợi: `[SUCCESS]`.
 ```
 
 Nhấn EN/RESET trên bo để quan sát từ đầu.
+## T1.4: encoder, ACK/retry và mạng thật
+
+Xem [T1_4_TEST.md](T1_4_TEST.md) để chạy test C trên host, cấu hình WiFi/cert và kiểm các ca trên ESP32.
