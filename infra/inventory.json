@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "devices": [
+    {
+      "device_id": "sim-001",
+      "thing_name": "sim-001",
+      "client_id": "sim-001",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "sim-dev-01"
+    },
+    {
+      "device_id": "esp32-01",
+      "thing_name": "esp32-01",
+      "client_id": "esp32-01",
+      "env": "dev",
+      "source": "real",
+      "run_id": "esp32-dev-01"
+    }
+  ]
+}
