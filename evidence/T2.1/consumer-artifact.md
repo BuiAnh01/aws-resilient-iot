@@ -5,12 +5,12 @@
 - **producer:** Member B
 - **reviewer:** Member C
 - **artifact_path:** dist/consumer.zip
-- **artifact_sha256:** 62834AF0D18E690F92F4A2272E8FF6CA90606041D1EAF0888F8ED9D6A907888D
+- **artifact_sha256:** 39629F345DF59004C1311E58E185A98F77332C2B7D2A3431DF56D5D23DA9D657
 - **runtime:** python3.11
 - **architecture:** x86_64
 - **handler:** cloud.consumer.lambda_handler
 - **dependency_lock:** requirements.txt (Linux x86_64 wheels)
-- **inventory_reference:** contracts/inventory.example.json
+- **inventory_reference:** .local/inventory.json (sim-001 [simulated], esp32-01 [real])
 - **status:** READY
 - **known_blockers:** Offline packaging and local simulation completed successfully. Live cloud deployment and IAM execution permissions will be verified during Member C's Terraform task (T5.1).
 
@@ -71,7 +71,7 @@ Member C can incorporate this artifact directly into Terraform using:
 ```hcl
 resource "aws_lambda_function" "telemetry_consumer" {
   filename         = "${path.module}/../../dist/consumer.zip"
-  source_code_hash = "FE72F1A8B56A57744A4A2A2AC1BBA7914DF111F0BE79FB66EA9D7FE29A5C031E"
+  source_code_hash = filebase64sha256("${path.module}/../../dist/consumer.zip")
   function_name    = "cc-${var.env}-telemetry-consumer"
   role             = aws_iam_role.consumer_lambda.arn
   handler          = "cloud.consumer.lambda_handler"
