@@ -54,6 +54,44 @@ Dùng `.local/simulator/private-dev/` cho các tệp riêng. Ví dụ cấu trú
 
 Giữ private key, bundle provisioning và checkpoint ngoài Git, CI và Terraform state.
 
+### Provision theo danh sách trên nhánh Terraform của C
+
+Chạy từ root repo của bản ghép có code simulator và nhánh `C/terraform`. C dùng một checkout để cấp cert và chạy Terraform. Script dùng `boto3` từ `requirements-dev.txt`. Chế độ cấp cert cần OpenSSL trên PATH, thông tin xác thực IAM và Amazon Root CA phù hợp tại `.local/simulator/private-dev/root-ca.pem`.
+
+Tạo trước inventory ghép và layer ZIP trên máy. Lệnh mặc định chỉ xử lý file cục bộ.
+
+```powershell
+$py = '.\.venv\Scripts\python.exe'
+& $py -m scripts.provision_sim --base-inventory infra/inventory.json --cohort simulator/inventories/cohort-100.json
+```
+
+Kết quả nằm trong `.local/simulator/provisioning/`. `inventory-dev.json` giữ nguyên các mục đã có và thêm nhóm 100. `inventory-layer.zip` chứa chính JSON đó ở root ZIP. B và C review danh sách trước khi dùng. Nhóm 10 là tập con nên dùng lại 10 bộ cert đầu.
+
+Khi B/C xác nhận account dev, nhóm ID mới và `first_seq=0` cho các mục chưa có hồ sơ, C hoặc người được giao chạy:
+
+```powershell
+$account = '<ID tai khoan dev gom 12 chu so>'
+& $py -m scripts.provision_sim --base-inventory infra/inventory.json --cohort simulator/inventories/cohort-100.json --account-id $account --issue-certificates --confirm-new-sequences
+```
+
+Thêm `--profile <ten-profile-aws>` nếu dùng profile đặt tên. Script kiểm account qua STS, cố định region ở Sydney, tạo key cục bộ và gửi CSR cho AWS IoT Core. Mỗi thiết bị có một bộ tại `.local/simulator/private-dev/<device_id>/`. Terraform nhận bản sao **certificate công khai** tại `.local/certs/<device_id>/device_cert.crt`. Hồ sơ đã có giữ nguyên certificate và `first_seq`. Nếu còn `issue.pending` và chưa có cert cục bộ, kiểm tra kết quả trên AWS và khôi phục cert tương ứng trước khi chạy tiếp. Một CSR lặp lại có thể tạo thêm cert. [AWS IoT CreateCertificateFromCsr](https://docs.aws.amazon.com/iot/latest/apireference/API_CreateCertificateFromCsr.html)
+
+Trên checkout Terraform, C xem và áp dụng patch sau một lần. Patch phù hợp với nhánh `C/terraform` tại commit `a4167cb`. Nếu nhánh đã khác, đối chiếu nội dung patch trước khi tích hợp.
+
+```powershell
+git apply --check scripts/terraform-simulator-inventory.patch
+git apply scripts/terraform-simulator-inventory.patch
+terraform -chdir=infra fmt
+terraform -chdir=infra workspace select dev
+terraform -chdir=infra validate
+terraform -chdir=infra plan -var="simulator_inventory_dir=../.local/simulator/provisioning" -out=dev-sim.tfplan
+terraform -chdir=infra show dev-sim.tfplan
+```
+
+C kiểm tra đúng workspace, account, Lambda layer và các Thing/policy/link dự kiến. Cũng kiểm tra plan giữ tài nguyên hiện hữu, nhất là Thing của ESP32, `sim-001` và mapping SQS. Sau khi nhóm duyệt plan, C dùng `terraform -chdir=infra apply dev-sim.tfplan`. Patch đưa inventory vào `/opt/inventory.json` của Lambda dev và dùng cùng JSON để chọn Thing trong Terraform. Giữ lại biến `simulator_inventory_dir` trong các lần plan/apply dev khi vẫn sử dụng layer. [Cách AWS Lambda gắn layer](https://docs.aws.amazon.com/lambda/latest/dg/adding-layers.html)
+
+Runner dùng `--approved-inventory .local/simulator/provisioning/inventory-dev.json` sau khi deploy. Lượt đầu kiểm 10 nguồn trước khi lên 100. Hai lượt này có kế hoạch 550 lần publish nếu đủ slot. Nghiệm thu sáu lượt dùng kế hoạch 1.650 lần publish. C đối chiếu chi phí thực với thời gian kết nối, actions của rule, request downstream, retry, lưu trữ và log. [Giá AWS IoT Core](https://aws.amazon.com/iot-core/pricing/)
+
 ## T4.2 · Giới hạn chạy trên AWS dev
 
 Mẫu cấu hình dùng 10 CONNECT/s, 10 PUBLISH/s, tối đa 20 thao tác đang xử lý đồng thời và 100 client. Ở mức 100, mỗi pha có dự toán 10 giây cấp lượt cộng 5 nhóm × 3 giây timeout, tổng 25 giây. Runner chừa thời gian kết nối lại trong từng mốc 60 giây và giới hạn khoảng cách giữa hai CONNECT của cùng client ID.

@@ -1,0 +1,60 @@
+diff --git a/infra/main.tf b/infra/main.tf
+--- a/infra/main.tf
++++ b/infra/main.tf
+@@ -35,7 +35,14 @@
+   default     = "../dist/consumer.zip"
+ }
+ 
++variable "simulator_inventory_dir" {
++  description = "Optional dev-only directory containing the reviewed inventory JSON and layer ZIP."
++  type        = string
++  default     = null
++}
++
+ locals {
++  simulator_inventory_dir = terraform.workspace == "dev" && var.simulator_inventory_dir != null ? abspath(var.simulator_inventory_dir) : null
+   # The workspace name is the environment: `terraform workspace select dev`.
+   # Each workspace keeps its own state file, so dev and prod never share state.
+   env    = terraform.workspace
+@@ -46,7 +53,8 @@
+   certs_dir = "${path.module}/../.local/certs"
+ 
+   # Inventory devices of this environment that already have a certificate file.
+-  inventory = jsondecode(file("${path.module}/inventory.json"))
++  inventory_path = local.simulator_inventory_dir == null ? "${path.module}/inventory.json" : "${local.simulator_inventory_dir}/inventory-dev.json"
++  inventory      = jsondecode(file(local.inventory_path))
+   devices = {
+     for d in local.inventory.devices : d.device_id => d
+     if d.env == local.env && fileexists("${local.certs_dir}/${d.device_id}/device_cert.crt")
+diff --git a/infra/pipeline.tf b/infra/pipeline.tf
+--- a/infra/pipeline.tf
++++ b/infra/pipeline.tf
+@@ -94,6 +94,14 @@
+   })
+ }
+ 
++resource "aws_lambda_layer_version" "simulator_inventory" {
++  count               = local.simulator_inventory_dir == null ? 0 : 1
++  layer_name          = "${local.prefix}-device-inventory"
++  filename            = "${local.simulator_inventory_dir}/inventory-layer.zip"
++  source_code_hash    = filebase64sha256("${local.simulator_inventory_dir}/inventory-layer.zip")
++  compatible_runtimes = ["python3.11"]
++}
++
+ resource "aws_lambda_function" "consumer" {
+   function_name    = "${local.prefix}-telemetry-consumer"
+   role             = aws_iam_role.consumer.arn
+@@ -106,11 +114,12 @@
+   architectures = ["x86_64"]
+   timeout       = 10
+   memory_size   = 256
++  layers        = aws_lambda_layer_version.simulator_inventory[*].arn
+ 
+   environment {
+     variables = {
+       APP_ENV               = local.env
+-      DEVICE_INVENTORY_PATH = "config/inventory.json" # bundled inside the zip
++      DEVICE_INVENTORY_PATH = local.simulator_inventory_dir == null ? "config/inventory.json" : "/opt/inventory.json"
+       DDB_TABLE             = aws_dynamodb_table.telemetry.name
+       RAW_BUCKET            = aws_s3_bucket.raw.bucket
+     }
