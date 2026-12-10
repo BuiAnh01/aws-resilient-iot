@@ -1,22 +1,34 @@
-# Analytics · Reconciliation and queries
+# Analytics
 
-## Purpose
+Turns the raw JSON in S3 into Parquet with Athena, then checks that DynamoDB, raw JSON and Parquet hold the same samples, and times the same three questions on each.
 
-C owns Athena/Parquet, benchmarks and reconciliation. B supplies raw data and dual-store status; A supplies source ledgers and run manifests. No SQL, dataset or benchmark results exist yet.
+| File | Role |
+| --- | --- |
+| `create_parquet.sql` | Athena statements, run by hand: raw table, then one Parquet table per closed UTC day, then a key + hash check |
+| `compare.py` | Compares the three stores by `(device_id, seq, sample_hash)` and runs the three questions on each |
+| `bench.py` | Runs each question 5 times per store and writes `runs.csv` |
 
-## Before starting
+The three questions:
 
-Understand sample keys/hashes, UTC run windows, open versus closed datasets, columnar storage and scanned bytes. Equal row counts do not prove equal content. Agree on run closure and queue drain before comparing results.
+1. latest sample of `esp32-01`;
+2. `esp32-01` samples with seq 400 to 450;
+3. count, min, max and mean temperature of the load-test run `load`.
 
-## Suggested first steps
+## Run
 
-1. Make a tiny paper example with a missing key, extra key and changed content under the same key.
-2. Agree on three equivalent query questions across the storage paths.
-3. After a real run is closed and reconciled, define the catalog and manually convert raw data to Parquet with CTAS.
-4. Measure each query path, keeping runtime, bytes/capacity and actual results.
+Use credentials for the dev account. The scripts use region `ap-southeast-2`, table `cc-dev-telemetry` and the Athena database `cc_dev`; Athena results go to `athena-results/` in the raw bucket.
 
-Possible files include `reconcile.py`, `queries.sql` and `create_parquet.sql`. These are suggestions, not files or fixtures available for reuse.
+1. Wait until the UTC day is over and the SQS queue is empty, so no more samples arrive for that day.
+2. Run the statements in `create_parquet.sql` in the Athena console. The last one must return 0 rows.
+3. Compare and benchmark:
 
-## Outputs and verification
+   ```bash
+   python analytics/compare.py 2026-12-09 telemetry_g001
+   python analytics/bench.py 2026-12-09 telemetry_g001 evidence/T3.6
+   ```
 
-Compare complete source set G with final set F present in both stores by key/hash. Report insufficient data when the source ledger is incomplete. Benchmark the same closed dataset, five runs per question/path, with Athena result reuse off; report median/min/max and record configuration. Use a new output generation for late data or reruns. Do not assume Parquet must be faster on a small dataset, or infer a 24-hour/99.9% result from a short bench run.
+Each conversion writes a new table and S3 prefix (`telemetry_g002`, `parquet/gen=002/`) and never overwrites an old one. Samples that arrive late for a day go into the next generation.
+
+The bucket name and account ID are written in the scripts and the SQL. Change them for another account.
+
+Results: [T3.4](../evidence/T3.4/run.md) (conversion), [T3.5](../evidence/T3.5/run.md) (comparison and late data), [T3.6](../evidence/T3.6/run.md) (timing). Task IDs are listed in [`docs/tasks.md`](../docs/tasks.md).

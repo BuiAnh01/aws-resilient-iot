@@ -2,7 +2,7 @@
 
 Four CloudWatch alarms watch the dev pipeline. They are defined in `infra/alarms.tf`. There is no email or SNS: check the state in the AWS console under **CloudWatch → Alarms** (region ap-southeast-2). Click an alarm to see its graph and its **History** tab.
 
-Commands below use the AWS CLI with the dev profile, for example `$env:AWS_PROFILE = "c-dev"` in PowerShell.
+Commands below use the AWS CLI with credentials for the dev account, for example `$env:AWS_PROFILE = "<profile>"` in PowerShell.
 
 ## cc-dev-esp32-no-fresh-sample
 
