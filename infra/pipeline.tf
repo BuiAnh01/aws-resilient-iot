@@ -98,8 +98,15 @@ resource "aws_iam_role_policy" "consumer" {
 # same device list Terraform provisions, and adding a device needs no new consumer.zip.
 data "archive_file" "inventory" {
   type        = "zip"
-  source_file = "${path.module}/inventory.json"
-  output_path = "${path.module}/.terraform/inventory-layer.zip"
+  output_path = "${path.module}/.terraform/inventory-${local.env}.zip"
+  source {
+    filename = "inventory.json"
+    # The consumer rejects the whole list if any entry has another env, so ship only this env.
+    content = jsonencode({
+      schema_version = 1
+      devices        = [for d in local.inventory.devices : d if d.env == local.env]
+    })
+  }
 }
 
 resource "aws_lambda_layer_version" "inventory" {

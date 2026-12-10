@@ -35,8 +35,8 @@ Dev and prod are separated by Terraform workspace: the workspace name is the env
 
 ### Inputs
 
-- `infra/inventory.json`: reviewed, non-secret device list. Terraform ships it to the Lambda as a layer (`/opt/inventory.json`), so the consumer trusts exactly this list; the inventory inside the zip is not used. Simulator cohorts are added with `python scripts/provision_sim.py <cohort.json>` (creates one certificate per device under `.local/`).
-- `dist/consumer.zip`: B's artifact. Entry point `cloud.consumer.lambda_handler`, runtime `python3.11` x86_64, see `evidence/T2.1/consumer-artifact.md`. It must contain `typing_extensions` or the Lambda crashes at init (see `evidence/T5.1/terraform-state.md`).
+- `infra/inventory.json`: reviewed, non-secret device list. Terraform ships the entries of the current environment to the Lambda as a layer (`/opt/inventory.json`), so the consumer trusts exactly this list (it rejects the whole list if any entry has another `env`); the inventory inside the zip is not used. Simulator cohorts are added with `python scripts/provision_sim.py <cohort.json>` (creates one certificate per device under `.local/`).
+- `dist/consumer.zip`: B's artifact. Entry point `cloud.consumer.lambda_handler`, runtime `python3.11` x86_64, see `evidence/T2.1/consumer-artifact.md`. It must contain `typing_extensions` or the Lambda crashes at init (see `evidence/T5.1/terraform-state.md`). `dist/` is not in Git: in a clean clone build it with `python scripts/package_lambda.py` run by Python 3.11, so `typing_extensions` is included (see `evidence/T5.4/run.md`).
 - Certificates, outside Git (`.local/` is ignored):
 
   ```text
