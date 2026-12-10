@@ -1,0 +1,6 @@
+Part 1: key + hash, day 2026-12-10, Parquet table cc_dev.telemetry_g003
+  DynamoDB: 7
+  raw: 7
+  Parquet: 7
+  DynamoDB items with complete=false: 0
+Part 2 skipped: no esp32-01 or run 'load' data on 2026-12-10
