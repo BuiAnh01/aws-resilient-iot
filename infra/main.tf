@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.6"
+  required_version = "~> 1.17"
 
   required_providers {
     aws = {
@@ -34,7 +34,7 @@ variable "region" {
 }
 
 variable "consumer_zip" {
-  description = "Lambda artifact built by B (T2.1@code)."
+  description = "Lambda zip built by scripts/package_lambda.py."
   type        = string
   default     = "../dist/consumer.zip"
 }

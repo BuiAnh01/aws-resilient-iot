@@ -1,4 +1,6 @@
-# Development and testing dependencies (Target Python 3.11)
+# Local tools: tests, simulator, scripts and the firmware build.
 -r requirements.txt
-paho-mqtt>=2.0.0
-pyserial>=3.5,<4
+matplotlib==3.11.2
+paho-mqtt==2.2.0
+platformio==6.2.0
+pyserial==3.5
