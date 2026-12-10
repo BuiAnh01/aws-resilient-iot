@@ -3,7 +3,6 @@
 #include <string.h>
 #include <stdbool.h>
 
-//init queue
 esp_err_t queue_init(sample_queue_t *queue)
 {
     if (queue == NULL) {
@@ -14,7 +13,6 @@ esp_err_t queue_init(sample_queue_t *queue)
     return ESP_OK;
 }
 
-//thêm 1 sample
 esp_err_t queue_push(
     sample_queue_t *queue,
     const sample_t *sample
@@ -24,7 +22,7 @@ esp_err_t queue_push(
         return ESP_ERR_INVALID_ARG;
     }
 
-    // Mẫu mới phải có seq lớn hơn mẫu cuối đang giữ.
+    // A new sample must have a larger seq than the last one held.
     if (queue->count > 0) {
         size_t last =
             (queue->head + queue->count - 1)
@@ -35,7 +33,7 @@ esp_err_t queue_push(
         }
     }
 
-    // Queue đầy: bỏ mẫu cũ nhất.
+    // Queue full: drop the oldest sample.
     if (queue->count == SAMPLE_QUEUE_CAPACITY) {
         if (queue->dropped == UINT64_MAX) {
             return ESP_ERR_INVALID_STATE;
@@ -48,7 +46,7 @@ esp_err_t queue_push(
         queue->dropped++;
     }
 
-    // Tìm vị trí trống tiếp theo và sao chép mẫu vào.
+    // Copy the sample into the next free slot.
     size_t tail =
         (queue->head + queue->count)
         % SAMPLE_QUEUE_CAPACITY;
@@ -58,7 +56,6 @@ esp_err_t queue_push(
 
     return ESP_OK;
 }
-//lấy bản sao của một nhóm mẫu
 esp_err_t queue_peek_batch(
     const sample_queue_t *queue,
     sample_t *out,
@@ -66,7 +63,6 @@ esp_err_t queue_peek_batch(
     size_t *out_count
 )
 {
-    //case không có count
     if (out_count == NULL) {
         return ESP_ERR_INVALID_ARG;
     }
@@ -78,16 +74,14 @@ esp_err_t queue_peek_batch(
     }
 
     size_t number = queue->count;
-    //nếu số sample>queue thì sao chép bằng số queue
     if (number > SAMPLE_QUEUE_BATCH_MAX) {
         number = SAMPLE_QUEUE_BATCH_MAX;
     }
-    //number>out thì lấy number=out rồi sao chép
     if (number > out_capacity) {
         number = out_capacity;
     }
 
-    // Sao chép theo thứ tự từ mẫu cũ nhất.
+    // Copy from the oldest sample.
     for (size_t i = 0; i < number; i++) {
         size_t index =
             (queue->head + i) % SAMPLE_QUEUE_CAPACITY;
@@ -109,8 +103,8 @@ esp_err_t queue_remove_acked(sample_queue_t *queue,
     for (size_t i = 1; i < batch_count; i++) {
         if (batch[i].seq <= batch[i - 1].seq) return ESP_ERR_INVALID_ARG;
     }
-    // Dồn mẫu chưa ACK theo thứ tự logic trong ring, giữ nguyên head.
-    // Vị trí đích luôn ở trước vị trí nguồn nên không đè mẫu chưa duyệt.
+    // Compact the unacknowledged samples in ring order, keeping head.
+    // The destination is never ahead of the source, so no unread sample is overwritten.
     size_t kept = 0;
     const size_t original_count = queue->count;
     for (size_t i = 0; i < original_count; i++) {

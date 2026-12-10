@@ -19,15 +19,17 @@ esp_err_t delivery_flush(delivery_t *d, sample_queue_t *queue)
     int64_t started = transport_now_ms();
     const int64_t deadline = started + DELIVERY_BUDGET_MS;
     esp_err_t result = ESP_OK;
+    unsigned sent = 0;
+    uint64_t first_sent = 0, last_sent = 0;
     while (transport_now_ms() < deadline) {
         if (d->pending_count == 0) {
             result = queue_peek_batch(queue, d->pending, STORE_BATCH_MAX, &d->pending_count);
             if (result != ESP_OK || d->pending_count == 0) break;
-            ESP_LOGI(TAG, "Prepared count=%u first=%" PRIu64 " last=%" PRIu64,
+            ESP_LOGD(TAG, "Prepared count=%u first=%" PRIu64 " last=%" PRIu64,
                      (unsigned)d->pending_count, d->pending[0].seq,
                      d->pending[d->pending_count - 1].seq);
         }
-        // Thất bại thì giữ nguyên pending cho chu kỳ sau; không xin seq mới.
+        // On failure keep pending for the next cycle; never ask for a new seq.
         if (transport_connect(deadline) != TRANSPORT_READY) {
             result = ESP_ERR_TIMEOUT;
             break;
@@ -37,7 +39,7 @@ esp_err_t delivery_flush(delivery_t *d, sample_queue_t *queue)
         transport_clock(&clock_synced, &epoch);
         char payload[TELEMETRY_BUFFER_SIZE];
         size_t size;
-        // Chỉ metadata publish_ts được lấy mới; tất cả field mẫu đã đóng băng.
+        // Only the publish_ts metadata is fresh; every sample field is frozen.
         result = telemetry_encode(&d->identity, d->pending, d->pending_count,
                                   clock_synced, epoch, payload, sizeof(payload), &size);
         if (result != ESP_OK) break;
@@ -46,13 +48,13 @@ esp_err_t delivery_flush(delivery_t *d, sample_queue_t *queue)
             result = ESP_ERR_TIMEOUT;
             break;
         }
-        ESP_LOGI(TAG, "Published session=%" PRIu64 " packet=%d bytes=%u",
+        ESP_LOGD(TAG, "Published session=%" PRIu64 " packet=%d bytes=%u",
                  token.session, token.packet_id, (unsigned)size);
         bool confirmed = false;
         while (transport_now_ms() < deadline) {
             transport_event_t event;
             transport_result_t received = transport_next_event(deadline, &event);
-            // Adapter cũng phải tuân deadline, nhưng không tin event quá hạn.
+            // The adapter must also keep the deadline, but never trust a late event.
             if (received != TRANSPORT_READY || transport_now_ms() >= deadline) break;
             if (event.kind == TRANSPORT_EVENT_PUBACK &&
                 event.session == token.session && event.packet_id == token.packet_id) {
@@ -66,22 +68,32 @@ esp_err_t delivery_flush(delivery_t *d, sample_queue_t *queue)
             result = ESP_ERR_TIMEOUT;
             break;
         }
-        // Không xóa mù pending_count mẫu đầu: queue có thể đã drop mẫu cũ.
+        // Do not blindly delete the first pending_count samples: the queue may have dropped old ones.
         result = queue_remove_acked(queue, d->pending, d->pending_count);
         if (result != ESP_OK) break;
         d->acknowledged_samples += d->pending_count;
-        ESP_LOGI(TAG, "ACK matched; count=%u queue=%u dropped=%" PRIu64,
+        if (sent == 0) first_sent = d->pending[0].seq;
+        last_sent = d->pending[d->pending_count - 1].seq;
+        sent += d->pending_count;
+        ESP_LOGD(TAG, "ACK matched; count=%u queue=%u dropped=%" PRIu64,
                  (unsigned)d->pending_count, (unsigned)queue->count, queue->dropped);
         d->pending_count = 0;
-        // Còn backlog thì tiếp tục batch mới trong cùng ngân sách 20 giây.
+        // If a backlog remains, send the next batch within the same 20 s budget.
     }
     if (d->pending_count || queue->count) {
         if (result == ESP_OK) result = ESP_ERR_TIMEOUT;
-        // Hủy attempt không chặn app; lần sau bắt đầu phiên mới.
+        // Cancelling the attempt does not block the app; the next one starts a new session.
         transport_close();
     }
-    ESP_LOGI(TAG, "Attempt elapsed_ms=%" PRId64 " pending=%u queue=%u result=%s",
-             transport_now_ms() - started, (unsigned)d->pending_count,
-             (unsigned)queue->count, esp_err_to_name(result));
+    const int64_t elapsed_ms = transport_now_ms() - started;
+    if (result == ESP_OK) {
+        ESP_LOGI(TAG, "sent %u sample(s) seq=%" PRIu64 "-%" PRIu64 ", ACK in %" PRId64 " ms | queue=%u pending=0",
+                 sent, first_sent, last_sent, elapsed_ms, (unsigned)queue->count);
+    } else {
+        // Samples ACKed before the failure are already removed from the queue.
+        ESP_LOGW(TAG, "not sent: %s after %" PRId64 " ms (%u sent before) | queue=%u pending=%u, retry next cycle",
+                 esp_err_to_name(result), elapsed_ms, sent, (unsigned)queue->count,
+                 (unsigned)d->pending_count);
+    }
     return result;
 }

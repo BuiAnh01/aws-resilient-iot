@@ -26,7 +26,7 @@ class Checkpoint:
 
     def reserve(self, namespace: str, device_id: str, first_seq: int) -> str:
         with closing(self._connect()) as db, db:
-            # Khóa giao dịch để hai tiến trình không thể cùng lấy một seq.
+            # Lock the transaction so two processes never take the same seq.
             db.execute("BEGIN IMMEDIATE")
             row = db.execute(
                 "SELECT next_seq FROM sequence WHERE namespace = ? AND device_id = ?",
@@ -36,11 +36,11 @@ class Checkpoint:
             if not 0 <= seq <= UINT64_MAX:
                 raise OverflowError(f"Sequence exhausted for {device_id}")
 
-            # TEXT giữ đúng uint64 và mốc đã cạn số, vượt INTEGER có dấu của SQLite.
+            # TEXT holds the full uint64 range; SQLite INTEGER is signed 64-bit.
             db.execute(
                 "INSERT INTO sequence VALUES (?, ?, ?) "
                 "ON CONFLICT(namespace, device_id) DO UPDATE SET next_seq = excluded.next_seq",
                 (namespace, device_id, str(seq + 1)),
             )
-        # Khi mất điện hoặc ACK thất lạc, lượt sau vẫn cấp số mới.
+        # Saved before use, so after a crash or lost ACK the next run still gets a new number.
         return str(seq)

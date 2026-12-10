@@ -8,23 +8,23 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-static const char *TAG = "task1";
+static const char *TAG = "sensor";
 
 static i2c_master_bus_handle_t bus = NULL;
 static i2c_master_dev_handle_t sensor = NULL;
 
-//crc
-static uint8_t sht40_crc8(const uint8_t data[2])//output 8 bit, dự kiến nhận 2 byte
+// SHT40 CRC-8 over 2 data bytes
+static uint8_t sht40_crc8(const uint8_t data[2])
 {
-    uint8_t crc = 0xFF; //giá trị khởi đầu 255
+    uint8_t crc = 0xFF; // initial value 255
 
-    for (int i = 0; i < 2; i++) { //xử lý 2 byte
+    for (int i = 0; i < 2; i++) { // 2 bytes
         crc ^= data[i];
 
-        for (int bit = 0; bit < 8; bit++) { //loop 8 lần cho 8 bit
-            if (crc & 0x80) {  //bit cao nhất là 1
+        for (int bit = 0; bit < 8; bit++) { // 8 bits
+            if (crc & 0x80) {  // top bit is 1
                 crc = (uint8_t)((crc << 1) ^ 0x31);
-            } else { //bit là 0
+            } else { // top bit is 0
                 crc = (uint8_t)(crc << 1);
             }
         }
@@ -33,10 +33,10 @@ static uint8_t sht40_crc8(const uint8_t data[2])//output 8 bit, dự kiến nh�
     return crc;
 }
 
-// Dọn tài nguyên khi khởi tạo thất bại.
+// Release resources when initialisation fails.
 static void cleanup_after_init_failure(void)
 {
-    // Gỡ thiết bị trước khi giải phóng bus.
+    // Remove the device before freeing the bus.
     if (sensor != NULL) {
         esp_err_t result = i2c_master_bus_rm_device(sensor);
 
@@ -68,25 +68,25 @@ esp_err_t sensor_init(void)
     }
 
     if (bus == NULL) {
-        // config bus theo sơ đồ mạch đã làm (GPIO 21,22)
+        // Bus wiring as in the circuit (GPIO 21, 22)
         i2c_master_bus_config_t bus_config = {
             .i2c_port = I2C_NUM_0,
             .sda_io_num = GPIO_NUM_21,
             .scl_io_num = GPIO_NUM_22,
-            .clk_source = I2C_CLK_SRC_DEFAULT, //config clock mặc định
-            .glitch_ignore_cnt = 7, //đặt ngưỡng lọc xung nhiễu, nếu <7 thì có thể bị loại bỏ
-            .flags.enable_internal_pullup = false, //không bật pullup
+            .clk_source = I2C_CLK_SRC_DEFAULT, // default clock
+            .glitch_ignore_cnt = 7, // glitch filter threshold
+            .flags.enable_internal_pullup = false, // external pull-ups on the board
         };
 
         esp_err_t result =
-            i2c_new_master_bus(&bus_config, &bus); //config i2c theo khai báo rồi kiểm tra xem thành công chưa
+            i2c_new_master_bus(&bus_config, &bus);
 
         if (result != ESP_OK) {
             return result;
         }
     }
 
-    // Kiểm tra thiết bị tại địa chỉ 7-bit 0x44.
+    // Probe the device at 7-bit address 0x44.
     esp_err_t result = i2c_master_probe(bus, 0x44, 100);
 
     if (result != ESP_OK) {
@@ -94,12 +94,11 @@ esp_err_t sensor_init(void)
         return result;
     }
 
-    ESP_LOGI(TAG, "Device responded at address 0x44");
+    ESP_LOGI(TAG, "SHT40 found at I2C address 0x44");
 
-    //---đoạn này thêm để check cụ thể data trong sht40---//
-    // Đăng ký thiết bị để thực hiện giao dịch đọc/ghi.
+    // Register the device for read/write transactions.
     i2c_device_config_t device_config = {
-        .dev_addr_length = I2C_ADDR_BIT_LEN_7, //chọn i2c dài 7 bit để phù hợp với sht40
+        .dev_addr_length = I2C_ADDR_BIT_LEN_7, // SHT40 uses a 7-bit address
         .device_address = 0x44,
         .scl_speed_hz = 100000,
     };
@@ -127,10 +126,9 @@ esp_err_t sensor_read(sensor_reading_t *out)
         return ESP_ERR_INVALID_STATE;
     }
 
-    // Gửi một byte lệnh đo.
-    uint8_t command = 0xFD;     //0xFD là hãng quy định để sensor đo t, độ ẩm lặp lại cường độ cao
+    // 0xFD: measure temperature and humidity with high repeatability (SHT40 datasheet).
+    uint8_t command = 0xFD;
 
-    //lệnh đo
     esp_err_t result = i2c_master_transmit(
         sensor,
         &command,
@@ -142,10 +140,10 @@ esp_err_t sensor_read(sensor_reading_t *out)
         return result;
     }
 
-    // Chờ khoảng 20 ms trở lên để cảm biến hoàn thành phép đo.
+    // Wait at least 20 ms for the measurement to finish.
     vTaskDelay(pdMS_TO_TICKS(20) + 1);
 
-    // Đọc sáu byte (do sht40 quy định) phản hồi.
+    // Read the 6-byte response defined by the SHT40.
     uint8_t rx[6] = {0};
 
     result = i2c_master_receive(
@@ -159,41 +157,23 @@ esp_err_t sensor_read(sensor_reading_t *out)
         return result;
     }
 
-    ESP_LOGI(
-        "task1",
-        "RAW: %02X %02X %02X %02X %02X %02X",
-        rx[0], rx[1], rx[2], rx[3], rx[4], rx[5]
-    );
-
     uint8_t crc_temperature = sht40_crc8(&rx[0]);
     uint8_t crc_humidity = sht40_crc8(&rx[3]);
 
-    //lấy nhiệt độ
-    ESP_LOGI(
-        "task1",
-        "Temperature CRC: calculated=%02X received=%02X",
-        crc_temperature, rx[2]
-    );
+    // Raw bytes only at DEBUG level, for sensor troubleshooting.
+    ESP_LOGD(TAG, "RAW %02X %02X %02X %02X %02X %02X | CRC T calc=%02X H calc=%02X",
+             rx[0], rx[1], rx[2], rx[3], rx[4], rx[5], crc_temperature, crc_humidity);
 
-    // lấy độ ẩm
-    ESP_LOGI(
-        "task1",
-        "Humidity CRC: calculated=%02X received=%02X",
-        crc_humidity, rx[5]
-    );
-
-    //dành cho case mà crc khác nhau
     if (crc_temperature != rx[2] || crc_humidity != rx[5]) {
-        ESP_LOGE("task1", "CRC mismatch: discard this measurement");
+        ESP_LOGE(TAG, "CRC mismatch (T %02X/%02X, H %02X/%02X calc/recv): measurement discarded",
+                 crc_temperature, rx[2], crc_humidity, rx[5]);
         return ESP_ERR_INVALID_CRC;
     } else {
-        ESP_LOGI("task1", "Both CRC checks passed");
-
-        //công thức conver từ hexadecimal sang decimal
+        // Raw 16-bit values
         uint16_t raw_temperature = ((uint16_t)rx[0] << 8) | rx[1];
         uint16_t raw_humidity = ((uint16_t)rx[3] << 8) | rx[4];
 
-        //lấy decimal nhận được áp theo công thức của sht40 rồi chia cho 65535
+        // SHT40 conversion formulas (divide by 65535)
         float temperature_c =
             -45.0f + 175.0f * raw_temperature / 65535.0f;
 

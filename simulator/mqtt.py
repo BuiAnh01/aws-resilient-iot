@@ -89,7 +89,7 @@ class MqttConnection:
         finally:
             if self.loop_started:
                 self.client.loop_stop()
-            # Cập nhật bộ đếm nếu socket mất trước khi callback chạy.
+            # Update the counter if the socket closed before the callback ran.
             with self.lock:
                 if self.connected:
                     self.connected = False

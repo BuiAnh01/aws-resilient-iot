@@ -1,14 +1,14 @@
-# Evidence T4.4@base: Six load runs (10 and 100 simulated sources)
+# T4.4 · Six load runs (10 and 100 simulated sources)
 
-- **producer_task:** T4.4@base (owner Member A). Runs executed by Member C on C's machine, which holds the simulator certificates.
+- **task:** [T4.4](../../docs/tasks.md). Owner Tran Le Tuan Anh. The runs were executed by Bui Quang Nam Anh on his machine, which holds the simulator certificates.
 - **date (UTC):** 2026-12-09, 09:34–10:49
-- **environment:** live AWS dev, region ap-southeast-2, account `<account-id>` (redacted, see T0.2). Pipeline as in `evidence/T5.1/terraform-state.md`, with the device inventory shipped to the Lambda as a layer (`infra/pipeline.tf`).
+- **environment:** live AWS dev, region ap-southeast-2, account `<account-id>` (redacted). Pipeline as in `evidence/T5.1/terraform-state.md`, with the device inventory shipped to the Lambda as a layer (`infra/pipeline.tf`).
 - **code:** simulator from commit `a289e68` (unchanged); `scripts/reconcile.py` and `scripts/provision_sim.py` added with this evidence.
 - **status:** PASSED for 3 runs at each level. One extra 10-source run failed, and its result is kept below.
 
 ## 1. What was checked
 
-T4.4 requires 10 and 100 sources × 5 one-minute slots × 3 runs, with a drain between runs, a separate generated ledger (G) and stored set (F) per run, and separate measurements of CPU, RAM, connection minutes and peak concurrency.
+The task asks for 10 and 100 sources × 5 one-minute slots × 3 runs, with a drain between runs, a separate generated ledger (G) and stored set (F) per run, and separate measurements of CPU, RAM, connection minutes and peak concurrency.
 
 - **G (generated):** `generated.jsonl` written by the runner. One line per sample with `env`, `device_id`, `seq`, `sample_hash`.
 - **F (found):** for every G line, `scripts/reconcile.py` reads DynamoDB `cc-dev-telemetry` by key (`<env>#<device_id>`, `seq`). A sample counts only if **all** of these hold:
@@ -77,7 +77,7 @@ Likely cause: a network outage of about one minute **on the generator side**. Du
 
 ## 5. Limits
 
-- **RAM was not measured.** The runner records process CPU, connection-minutes and peak connections but not memory, so the T4.4 RAM figure is missing. Add a peak-RSS measurement (or watch Task Manager) in a later run if needed.
+- **RAM was not measured.** The runner records process CPU, connection-minutes and peak connections but not memory, so the RAM figure is missing. Add a peak-RSS measurement (or watch Task Manager) in a later run if needed.
 - One generator machine and one network; results show the pipeline handles this load, not its maximum.
 - Samples are `UNSYNCED` (generator clock not verified), so no end-to-end latency is derived from `sample_ts`.
 - The DLQ was not empty after the runs: it held 5 distinct messages, all from `sim-001` (boot IDs `boot-conflict`, `boot-t25-rule`, `boot-t25-pause`, `boot-t26`), published 09:54–10:01Z by a separate test. None came from a `sim-load` device, and every accepted load sample was reconciled.

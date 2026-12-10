@@ -108,7 +108,7 @@ class SimulatorTests(unittest.TestCase):
         self.assertEqual(sum(event["event"] == "puback_timeout" for event in events), 5)
 
     def test_missed_send_window_is_not_replayed(self):
-        # Ép cửa sổ gửi không đủ cho 10 nguồn, bỏ qua validator để mô phỏng quá tải.
+        # Make the send window too short for 10 devices, skipping config checks, to simulate overload.
         limits = replace(Limits.from_document(CONFIG, 10), publish_per_sec=1, connect_timeout=54)
         report, rows, _, events = self.run_simulator(10, "missed-slot", limits=limits)
         self.assertEqual(report["status"], "slots_incomplete")

@@ -1,95 +1,69 @@
-# Simulator · T4.1–T4.3
+# Simulator
 
-Simulator phát dữ liệu ảo theo schema chung với firmware. A quản lý danh sách thiết bị, runner và ledger mẫu nguồn. B provision danh tính, duyệt inventory dev và xác nhận dữ liệu qua hai kho. C xác nhận account, hạ tầng dev, quota và ngân sách với A/B.
+Load runner that plays 10 or 100 virtual devices against the dev stack. Each device connects with its own AWS IoT certificate and sends one sample per minute for 5 minutes, using the same payload schema as the ESP32. The runner records every sample it generates, so `scripts/reconcile.py` can later check that each one reached both stores.
 
-## Chạy thử trên máy
-
-Chạy trong thư mục gốc của repo bằng PowerShell. Ví dụ dùng venv hiện có của dự án.
-
-```powershell
-$py = '.\.venv\Scripts\python.exe'
-& $py -m pip install -r requirements-dev.txt
-& $py -m unittest discover -s tests -p test_simulator.py -v
-
-$base = '.local/simulator'
-$cohort = 'local-' + (Get-Date -Format 'yyyyMMddHHmmss')
-& $py -m simulator.runner plan $cohort --count 10 --output "$base/$cohort.json"
-& $py -m simulator.runner run --inventory "$base/$cohort.json" --seed 3141 --output "$base/$cohort-run01"
-```
-
-Lượt offline mô phỏng CONNACK, PUBACK và thời gian. Với 10 nguồn, kết quả mong đợi là 50 dòng trong `generated.jsonl` và 5 mốc có 10 ACK mô phỏng mỗi mốc. Đổi `--count 100` và dùng tên cohort mới để kiểm 500 mẫu. Lượt sau cùng cohort, checkpoint và seed dùng mẫu nhiệt độ/độ ẩm tái lập và cấp `seq` tiếp theo.
-
-## T4.1 · Danh tính, inventory và checkpoint
-
-1. A tạo một inventory bằng `plan` với tên cohort đã thống nhất và 10 hoặc 100 nguồn. Có thể dùng 10 tên đầu của cohort 100 cho lượt nhỏ nếu B gửi bằng đúng bản ghi đã duyệt của các thiết bị đó. Dùng lại các danh tính đã provision cho các lượt lặp cùng mức.
-2. B đối chiếu danh sách với inventory hiện hữu. Trong đúng dev account/region, B tạo một Thing và một certificate riêng cho mỗi tên, gắn cert với Thing và policy dev đã duyệt. Giữ `device_id = client_id = thing_name` và chỉ cấp quyền publish vào `cc/dev/<device_id>/telemetry`. B ghép các mục mới với inventory dev đã có và triển khai inventory đó cho consumer. Giữ mục `source: real` của ESP32. Dùng một cây thư mục riêng cho cert simulator. [AWS IoT thing policy variables](https://docs.aws.amazon.com/iot/latest/developerguide/thing-policy-variables.html)
-3. B gửi A inventory đầy đủ đã triển khai, danh sách certificate ID và mốc `first_seq` của từng thiết bị. Giá trị `"0"` dành cho danh tính mới. Nếu đã dùng, dùng chung checkpoint cũ hoặc xác nhận số đầu tiếp theo với B trước khi khởi tạo lại. Runner xác minh cert ID theo SHA-256 của cert, bác bỏ cert dùng chung trong cohort và kiểm tra cặp cert/key qua TLS context. Runner ghi SQLite trước khi giao số và dùng checkpoint chung cho các lượt dev do một máy phát quản lý.
-4. Sau khi C lưu bằng chứng T4.4 và xác nhận drain, B đối chiếu danh sách tên Thing, cert ID và liên kết đã tạo riêng cho cohort. Gỡ policy và Thing principal, vô hiệu hóa và xóa cert, rồi xóa đúng Thing thuộc danh sách đó. Giữ policy dùng chung và các danh tính đã có trước. Cập nhật bản inventory triển khai với B sau khi dọn. [AWS IoT certificate deactivation](https://docs.aws.amazon.com/iot/latest/developerguide/activate-or-deactivate-device-cert.html)
-
-Dùng `.local/simulator/private-dev/` cho các tệp riêng. Ví dụ cấu trúc cho một thiết bị
-
-```text
-.local/simulator/private-dev/
-  root-ca.pem
-  provisioned.json
-  sim-load-001/
-    device-cert.pem
-    private-key.pem
-```
-
-Định dạng `provisioned.json` dưới đây dùng giá trị minh họa. Certificate ID thật phải là fingerprint SHA-256 dạng hex thường, gồm 64 ký tự.
-
-```json
-{
-  "account_id": "123456789012",
-  "region": "ap-southeast-2",
-  "devices": {
-    "sim-load-001": {
-      "certificate_id": "REPLACE_WITH_CERTIFICATE_ID",
-      "first_seq": "0"
-    }
-  }
-}
-```
-
-Giữ private key, bundle provisioning và checkpoint ngoài Git, CI và Terraform state.
-
-## T4.2 · Giới hạn chạy trên AWS dev
-
-Mẫu cấu hình dùng 10 CONNECT/s, 10 PUBLISH/s, tối đa 20 thao tác đang xử lý đồng thời và 100 client. Ở mức 100, mỗi pha có dự toán 10 giây cấp lượt cộng 5 nhóm × 3 giây timeout, tổng 25 giây. Runner chừa thời gian kết nối lại trong từng mốc 60 giây và giới hạn khoảng cách giữa hai CONNECT của cùng client ID.
-
-| Cần xác nhận trước lượt live | Nơi kiểm tra |
+| File | Role |
 | --- | --- |
-| Account, region, endpoint ATS | B/C xác nhận dev account và IoT Core Settings. |
-| CONNECT/s, PUBLISH inbound/outbound/s, client đồng thời, rule evaluations/s | B/C đọc giá trị áp dụng trong Service Quotas, trừ tải nền và giữ dư địa cho rule và subscriber. |
-| Throttle ở IoT Core/SQS/Lambda/DynamoDB | B/C thống nhất ngưỡng dừng, xem lỗi/throttle, queue age và backlog trong CloudWatch. Dừng runner khi vượt ngưỡng đã duyệt. |
-| Máy chạy tải | A ghi cấu hình máy, CPU, RAM đỉnh, throughput, ACK và mức kết nối thực đo. So với giới hạn cấu hình sau lượt kiểm tra được duyệt. |
-| Chi phí | C kiểm tra giá theo region, tải nền, điều kiện credit và Budget. Lưu dự toán trước credit và liên kết bằng chứng. |
+| `runner.py` | Command line: `plan` writes a device list, `run` runs one load test |
+| `limits.py` | Rate limits from the config, and the checks a live run needs |
+| `identities.py` | Loads device certificates and checks them before connecting |
+| `mqtt.py` | One MQTT/TLS connection per device (paho-mqtt) |
+| `checkpoint.py` | SQLite file that hands out `seq` numbers, so a later run never reuses one |
+| `inventories/` | Device lists used in the load runs ([T4.4](../docs/tasks.md)): `cohort-100.json`, `cohort-10.json` (its first 10 devices), `sim-001.json` |
+| `config.example.json` | Rate limits and the live-run gate |
 
-[AWS IoT Core quotas](https://docs.aws.amazon.com/general/latest/gr/iot-core.html) · [Xem quota áp dụng theo account](https://docs.aws.amazon.com/servicequotas/latest/userguide/gs-request-quota.html) · [Giá AWS IoT Core](https://aws.amazon.com/iot-core/pricing/)
+## How one run works
 
-Cận theo lịch cho một lượt 100 nguồn gồm 500 CONNECT, 500 lần gọi PUBLISH từ runner và khoảng 1.000 client-phút nếu giữ tất cả kết nối trong toàn bộ ramp và cửa sổ gửi. Dùng số mẫu/byte/phút thực tế, số rule/action và request downstream để ước tính tiền. Tính riêng MQTT retransmission, log, retry và tải nền. Budget là tín hiệu theo dõi chi phí.
+1. **Ramp:** connect every device, at most 10 CONNECTs per second, within 300 s. If any device fails to connect, the run stops with status `ramp_incomplete` and sends nothing.
+2. **Window:** 5 slots of 60 s. In each slot every device sends one QoS 1 message, waits for the PUBACK, closes the connection, and reconnects before the next slot.
+3. A sample is written to `generated.jsonl` before it is sent. If its PUBACK never arrives, it stays in the ledger and is not resent; the slot is marked as missed.
 
-Sao chép `config.example.json` vào `.local/simulator/config.dev.json`. B/C điền thông tin dev, các giá trị dư địa `available_*` và tham chiếu bằng chứng quota, máy phát, ngân sách, pipeline. Chỉ đặt `approved: true` khi các đầu vào đã được duyệt. `--synced-clock` dành cho máy phát có giờ UTC đã kiểm chứng. Mặc định mẫu dùng `UNSYNCED` và timestamp null.
+The output folder holds:
 
-## T4.3 · Runner và bằng chứng
+| File | Contents |
+| --- | --- |
+| `generated.jsonl` | One line per generated sample: `env`, `device_id`, `seq`, `sample_hash`, payload |
+| `events.jsonl` | Every connect and publish attempt and its result |
+| `manifest.json` | Status (`completed` only if every slot got every PUBACK), peak connections, connection-minutes, CPU time |
 
-Sau khi B/C duyệt gate, chạy thử với một danh tính ảo được provision dành riêng cho smoke test. Khi smoke đã qua và có bằng chứng T3.3, dùng inventory 10/100 nguồn cho nghiệm thu tải. Trong ví dụ, các file inventory và config dưới `.local` đã được chuẩn bị ở các bước trên.
+## Try it offline
 
-```powershell
-$py = '.\.venv\Scripts\python.exe'
-$base = '.local/simulator'
-& $py -m simulator.runner run --live --inventory "$base/cohort-dev.json" `
-  --approved-inventory "$base/inventory-dev.json" --config "$base/config.dev.json" `
-  --private-dir "$base/private-dev" --checkpoint "$base/dev-seq.sqlite3" `
-  --seed 3141 --synced-clock --output "$base/dev-run01"
+No AWS needed. CONNACK and PUBACK are simulated, and time is simulated, so it finishes in seconds:
+
+```bash
+python -m simulator.runner plan local-test --count 10 --output .local/simulator/local-test.json
+python -m simulator.runner run --inventory .local/simulator/local-test.json --seed 3141 \
+  --output .local/simulator/local-test-run01
 ```
 
-Thêm `--init-checkpoint` lần đầu sau khi xác nhận `first_seq` của toàn bộ danh tính. Dùng lại cùng checkpoint cho các lượt dev sau. Tạo thư mục đầu ra mới cho mỗi lượt.
+Expect `offline: completed (10/10 ready)` and 50 lines in `generated.jsonl`.
 
-- Hết ramp mà thiếu client đang kết nối, runner ghi `ramp_incomplete`, ghi số thực tế và kết thúc với mã 2. Cửa sổ 5 mốc chỉ bắt đầu khi đủ N client đang kết nối.
-- Mỗi mốc có tối đa một lần publish QoS 1 cho mỗi nguồn. Runner đóng phiên sau ACK hoặc sau lỗi/timeout. Mốc còn lại dùng kết nối mới. Mẫu đã tạo giữ nguyên trong ledger khi mất ACK hoặc vắng kết nối. Runner đánh dấu mốc lỡ và tiếp tục theo lịch cố định.
-- `manifest.json` lưu số client thực, peak, phút kết nối, CPU process và kết quả từng mốc. `events.jsonl` lưu lần thử và kết quả CONNECT/PUBLISH. `generated.jsonl` là nguồn G, có `env`, `device_id`, `seq` và `sample_hash` để C đối chiếu với DynamoDB/S3 sau khi drain. PUBACK xác nhận broker đã nhận bản tin; kết quả hai kho lấy từ pipeline.
-- `run_id` trong inventory là nhãn cohort dùng trong prefix S3 của consumer. `run_id` trong manifest là tên riêng của lượt chạy. Khi cohort được dùng lại, C lấy đúng các cặp `device_id/seq` từ ledger của lượt để đối chiếu.
+## Run against AWS dev
 
-Các tệp offline chỉ dùng để kiểm code và cấu hình. T4.4 cần sáu lượt AWS dev có bằng chứng và đối chiếu riêng.
+1. **Create certificates** for the cohort and add the devices to `infra/inventory.json`:
+
+   ```bash
+   python scripts/provision_sim.py simulator/inventories/cohort-100.json
+   ```
+
+   For each device without one, the script creates an active certificate in `.local/certs/<device_id>/` (the layout Terraform reads). It also copies the files to `.local/simulator/private-dev/` (the layout the runner reads) and writes `provisioned.json` there. Running it again keeps existing certificates.
+
+2. **Apply Terraform** (see `infra/README.md`) to create the Things and policies. Each new device adds 4 resources.
+
+3. **Fill in the live config.** Copy `simulator/config.example.json` to `.local/simulator/config.dev.json`. Under `aws_dev`, set the account ID, region and IoT endpoint, the quota headroom you checked in Service Quotas (`available_*`), and a short reference to the evidence for quotas, generator machine, budget and pipeline. Then set `approved` to `true`. The runner refuses a live run until all of these are filled and the limits fit within the headroom.
+
+4. **Run, then reconcile** once the queue has drained:
+
+   ```bash
+   python -m simulator.runner run --live --inventory simulator/inventories/cohort-10.json \
+     --approved-inventory infra/inventory.json --config .local/simulator/config.dev.json \
+     --private-dir .local/simulator/private-dev --checkpoint .local/simulator/dev-seq.sqlite3 \
+     --seed 3141 --output .local/simulator/dev-cohort10-run01 --init-checkpoint
+   python scripts/reconcile.py .local/simulator/dev-cohort10-run01
+   ```
+
+   Use `--init-checkpoint` only on the first run; later runs reuse the same checkpoint so `seq` keeps increasing. Use a new output folder each time.
+
+`reconcile.py` prints one line per missing or mismatched sample and ends with, for example, `50/50 samples complete in DynamoDB and S3 with matching hash`.
+
+Results of the six accepted runs and one failed run: [`evidence/T4.4/run.md`](../evidence/T4.4/run.md). Certificates, keys and the checkpoint stay in `.local/`, outside Git.

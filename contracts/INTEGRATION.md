@@ -89,4 +89,4 @@ $$\text{Canonical Object} = \{\text{"clock\_quality"}, \text{"device\_id"}, \tex
 - `publish_ts` may change between attempts. The canonical sample fields remain unchanged, including samples measured before NTP synchronization.
 - Delivery owns the queue on the application task. MQTT callbacks enqueue events and never delete samples. ACK matching requires both packet ID and the per-client session token.
 - `transport_connect`, `transport_publish`, and `transport_next_event` share an absolute monotonic deadline. Potentially blocking MQTT APIs run on a worker; the application stops waiting at the deadline and requests cancellation. FreeRTOS scheduling and worker cleanup are not hard real-time guarantees and must be measured on the actual board.
-- Configuration and tests: see `firmware/T1_4_TEST.md`. The previous READY evidence is B's handoff record, not proof that this integrated firmware passed a live bench run.
+- Configuration and tests: see `firmware/T1_4_TESTfirmware/README.md`. The previous READY evidence is B's handoff record, not proof that this integrated firmware passed a live bench run.

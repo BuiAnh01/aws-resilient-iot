@@ -5,7 +5,7 @@
 #include "nvs.h"
 #include "nvs_flash.h"
 
-// Hai bản biên dịch sequence.c có RAM riêng và dùng chung NVS giả.
+// Two builds of sequence.c have separate RAM and share one fake NVS, like a reboot.
 esp_err_t reboot_sequence_init(void);
 esp_err_t reboot_sequence_next(uint64_t *out);
 
@@ -85,7 +85,7 @@ int main(int argc, char **argv)
         assert(sequence_next(&seq) == ESP_OK && seq == 0);
         fail_commit = true;
         seq = 123;
-        // Ghi thất bại thì không giao seq mới và khóa cấp seq trong boot này.
+        // A failed write hands out no seq and blocks further seqs in this boot.
         assert(sequence_next(&seq) == ESP_ERR_TIMEOUT && seq == 123);
         assert(sequence_next(&seq) == ESP_ERR_INVALID_STATE && durable_next == 1);
         fail_commit = false;

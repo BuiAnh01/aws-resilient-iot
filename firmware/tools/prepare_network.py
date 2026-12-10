@@ -1,20 +1,12 @@
-"""Generate private C config before PlatformIO/CMake; never print credentials."""
+"""PlatformIO pre-script: generate the private network config header; never print credentials."""
 from pathlib import Path
 import json
 import re
-import os
 
-try:
-    Import("env")
-except NameError:
-    ROOT = Path(__file__).resolve().parents[2]
-    PLATFORMIO = False
-else:
-    # SCons không cung cấp __file__ trong namespace extra_script.
-    ROOT = Path(env.subst("$PROJECT_DIR")).parent
-    PLATFORMIO = True
-# Có thể chọn config khác để kiểm build; mặc định vẫn là config riêng của máy.
-CONFIG = Path(os.environ.get("CO3141_NETWORK_CONFIG", ROOT / ".local" / "firmware-network.json"))
+Import("env")  # noqa: F821 (SCons global)
+# SCons does not set __file__ for extra scripts.
+ROOT = Path(env.subst("$PROJECT_DIR")).parent  # noqa: F821
+CONFIG = ROOT / ".local" / "firmware-network.json"
 
 
 def generate(output: Path) -> None:
@@ -59,12 +51,4 @@ def generate(output: Path) -> None:
         output.write_text(text, encoding="utf-8")
 
 
-# SCons executes this pre-script before ESP-IDF configures the component.
-if not PLATFORMIO:
-    if __name__ == "__main__":
-        import argparse
-        parser = argparse.ArgumentParser()
-        parser.add_argument("--output", type=Path, required=True)
-        generate(parser.parse_args().output)
-else:
-    generate(ROOT / "firmware" / ".pio" / "network" / "network_config.h")
+generate(ROOT / "firmware" / ".pio" / "network" / "network_config.h")

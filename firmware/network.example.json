@@ -5,7 +5,7 @@
   "wifi_ssid": "YOUR_2_4_GHZ_WIFI",
   "wifi_password": "YOUR_WIFI_PASSWORD",
   "mqtt_endpoint": "YOUR_ENDPOINT-ats.iot.ap-southeast-2.amazonaws.com",
-  "root_ca": ".local/certs/root-ca.pem",
-  "client_cert": ".local/certs/device-cert.pem",
-  "private_key": ".local/certs/private-key.pem"
+  "root_ca": ".local/certs/root_ca.pem",
+  "client_cert": ".local/certs/esp32-01/device_cert.crt",
+  "private_key": ".local/certs/esp32-01/private.key"
 }

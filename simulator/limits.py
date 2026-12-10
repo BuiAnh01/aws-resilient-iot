@@ -47,7 +47,7 @@ class Limits:
 def verify_live_gate(document: dict, limits: Limits) -> tuple[str, str, str]:
     gate = document.get("aws_dev")
     if not isinstance(gate, dict) or gate.get("approved") is not True:
-        raise ValueError("T4.2 live gate is pending account and pipeline verification")
+        raise ValueError("The live gate in the config is not approved yet")
     account, region, endpoint = (gate.get(key, "") for key in ("account_id", "region", "endpoint"))
     if not isinstance(account, str) or not ACCOUNT_ID.fullmatch(account):
         raise ValueError("Expected a 12-digit AWS dev account ID")
@@ -62,7 +62,7 @@ def verify_live_gate(document: dict, limits: Limits) -> tuple[str, str, str]:
         if not isinstance(reference, str) or not reference.strip():
             raise ValueError(f"Live gate needs {field}")
 
-    # Headroom đã được trừ khỏi quota của account và năng lực downstream.
+    # Headroom = account quota minus other load, checked by hand in Service Quotas.
     for field, requested in {
         "connect_per_sec": limits.connect_per_sec,
         "publish_per_sec": limits.publish_per_sec,

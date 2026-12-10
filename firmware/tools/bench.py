@@ -1,4 +1,4 @@
-"""Capture UART and prepare T1.5/T1.6/T1.9 evidence from a real run."""
+"""Record the ESP32 serial log and build test reports from it (tasks T1.5, T1.6, T1.9 in docs/tasks.md)."""
 import argparse
 from datetime import UTC, datetime, timedelta
 import json
@@ -45,7 +45,7 @@ def write_line(stream, record):
 def capture(folder, port_name):
     import serial
 
-    # Áp dụng mức DTR/RTS trước khi mở cổng để hạn chế reset ESP32.
+    # Set DTR/RTS before opening the port, so opening it does not reset the ESP32.
     port = serial.Serial(baudrate=115200, timeout=0.5)
     port.port = port_name
     port.dtr = False
@@ -108,7 +108,7 @@ def seq_value(seq):
 def source_ledger(events, device, env):
     rows, errors = {}, []
     previous_seq = -1
-    # Chọn mẫu theo giờ laptop nhận UART. sample_ts có thể null do chưa có NTP.
+    # Place samples by the laptop's receive time; sample_ts may be null before NTP.
     for when, kind, event in events:
         if kind != "A_SAMPLE":
             continue
@@ -153,7 +153,7 @@ def cloud_rows(path, env, device, *, dynamodb):
             raise ValueError(f"{path.name}: duplicate seq {seq}")
         if dynamodb and type(row.get("complete")) is not bool:
             raise ValueError(f"{path.name}: complete must be a JSON boolean")
-        # Kiểm hash S3 từ chính nội dung raw, phòng hash lưu kèm đã cũ.
+        # Recompute the hash from the raw S3 content instead of trusting the stored hash.
         content_ok = dynamodb or compute_sample_hash(device, row["sample"]) == digest
         index[seq] = (digest, row["complete"] if dynamodb else content_ok)
     return index
@@ -183,7 +183,7 @@ def reconcile(source, ddb, s3, *, ready):
 
 
 def window_coverage(ledger, start, end):
-    # Chỉ tính các ô 60s trọn vẹn. Tách phần lẻ cuối cửa sổ.
+    # Count only whole 60 s slots; report the leftover tail separately.
     count = int((end - start).total_seconds() // PERIOD_S)
     observed = {int((utc_time(row["observed_utc"]) - start).total_seconds() // PERIOD_S)
                 for row in ledger.values()}
@@ -224,7 +224,7 @@ def downtime(marks, start, end, outage):
             intervals.append((down, when))
             down = None
     if down is not None:
-        # Sự cố còn mở tại end, chỉ tính phần đã nằm trong cửa sổ.
+        # An outage still open at the end counts only up to the end.
         intervals.append((down, end))
     merged = []
     for a, b in sorted(intervals):
@@ -257,7 +257,7 @@ def report(folder, *, source_complete=False):
     source, errors = source_ledger(window, meta["device_id"], meta["env"])
     errors += [f"{utc_text(when)}: {reason}" for when, reason in parse_errors if start <= when < end]
     coverage = window_coverage(source, start, end)
-    # Boot trước start vẫn thuộc cửa sổ nếu thiết bị tiếp tục chạy sau start.
+    # A boot before start still belongs to the window if the device kept running.
     boots = [e for when, kind, e in events if kind == "A_BOOT" and when < end]
     boots_by_id = {boot["boot_id"]: boot for boot in boots}
     used_ids = {row["boot_id"] for row in source.values()}
@@ -268,7 +268,7 @@ def report(folder, *, source_complete=False):
         all(boot["device_id"] == meta["device_id"] and boot["elf_sha256"] == meta.get("elf_sha256")
             and boot["network_enabled"] is True for boot in used_boots)
     )
-    # Đối chiếu mỗi mẫu với log kết thúc chu kỳ, kể cả flush kết thúc sau end.
+    # Match each sample with its end-of-cycle line, even if that flush ended after end.
     states = [(when, e) for when, kind, e in events if kind == "A_STATE"]
     seen_states = {(e["boot_id"], e["seq"]) for _, e in states}
     missing_state = [seq for seq, row in source.items() if (row["boot_id"], seq) not in seen_states]
@@ -323,7 +323,7 @@ def report(folder, *, source_complete=False):
         checks["candidate_recorded"] = bool(meta.get("candidate_ref"))
         checks["has_full_measured_slot"] = coverage["observed_slots"] > 0
         checks["no_intentional_wifi_cut"] = not any(kind.startswith("wifi_") for _, kind in marks)
-        # Coverage một phần vẫn báo được cho T1.6. Loss chỉ tính khi đủ G/F.
+        # Partial coverage is still reported; loss is computed only with complete G and F.
         status = "READY_FOR_REVIEW" if all(checks.values()) else "INSUFFICIENT_EVIDENCE"
     return source, {
         "run_id": meta["run_id"], "task": task, "env": meta["env"], "device_id": meta["device_id"],
@@ -359,7 +359,7 @@ def p0_report(path, *, boot_id=None, cadence_tolerance_ms=1000):
     rows = list(source.values())
     states = [event for _, kind, event in session if kind == "A_STATE"]
     state_index = {event["seq"]: event for event in states if event["boot_id"] == boot_id}
-    # measured_ms là uptime của ESP32. Dùng nó để kiểm chu kỳ, kể cả khi chưa có NTP.
+    # measured_ms is ESP32 uptime, so the 60 s cycle can be checked even before NTP.
     first_100 = rows[:100]
     gaps = [b["measured_ms"] - a["measured_ms"] for a, b in zip(first_100, first_100[1:])]
     bad_gaps = [i + 2 for i, gap in enumerate(gaps)
@@ -385,7 +385,7 @@ def p0_report(path, *, boot_id=None, cadence_tolerance_ms=1000):
     if cadence_tolerance_ms < 0 or cadence_tolerance_ms >= PERIOD_S * 1000:
         raise ValueError("Choose a cadence tolerance from 0 to 59999 ms")
     complete = len(first_100) == 100 and not (errors or missing_state)
-    # Đây chỉ là kết quả kiểm lượt P0. Các ca reboot/biên seq có bằng chứng riêng.
+    # This checks the 100-cycle run only; reboot and seq limits are tested separately.
     if not complete or boot["network_enabled"] is not True:
         status = "INSUFFICIENT_EVIDENCE"
     elif bad_gaps or failed_state or any(int(state_index[seq]["dropped"]) for seq in state_seq):
@@ -421,7 +421,7 @@ def main():
     report_cmd.add_argument("folder", type=Path)
     report_cmd.add_argument("--source-complete", action="store_true",
                             help="Confirm UART captured the whole window and its sample boundaries")
-    p0_cmd = commands.add_parser("p0", help="Inspect a T1.9 UART capture")
+    p0_cmd = commands.add_parser("p0", help="Check a 100-cycle serial capture")
     p0_cmd.add_argument("folder", type=Path)
     p0_cmd.add_argument("--boot-id")
     p0_cmd.add_argument("--cadence-tolerance-ms", type=int, default=1000)
@@ -440,7 +440,7 @@ def main():
                                cadence_tolerance_ms=args.cadence_tolerance_ms)
             output = args.folder / "p0-report.json"
             output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
-            print(f"T1.9 {result['status']} ({result['captured_samples']} samples) -> {output}")
+            print(f"100-cycle check: {result['status']} ({result['captured_samples']} samples) -> {output}")
         else:
             source, manifest = report(args.folder, source_complete=args.source_complete)
             with (args.folder / "source.jsonl").open("w", encoding="utf-8") as stream:
