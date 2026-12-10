@@ -123,7 +123,7 @@ resource "aws_lambda_function" "consumer" {
   source_code_hash = filebase64sha256(var.consumer_zip)
   layers           = [aws_lambda_layer_version.inventory.arn]
 
-  # Must match the zip (evidence T2.1): its compiled wheel (rpds) targets CPython 3.11 x86_64.
+  # Must match the zip: scripts/package_lambda.py installs wheels for CPython 3.11 x86_64.
   handler       = "cloud.consumer.lambda_handler"
   runtime       = "python3.11"
   architectures = ["x86_64"]

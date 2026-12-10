@@ -1,4 +1,4 @@
--- T3.4: run by hand after the UTC day is closed and reconciled.
+-- Run by hand after the UTC day is closed and reconciled.
 -- Rerun or late data: new table + new prefix (g002, gen=002). Athena refuses a non-empty prefix.
 
 -- 1. Raw table: one JSON object per sample under raw/.
@@ -41,7 +41,7 @@ FULL OUTER JOIN cc_dev.telemetry_g001 p
   ON r.device_id = p.device_id AND r.seq = p.seq AND r.sample_hash = p.sample_hash
 WHERE r.device_id IS NULL OR p.device_id IS NULL;
 
--- Log of later generations (T3.5 late-data test, day 2026-12-10). Same as step 2, only
+-- Log of later generations (late-data test, day 2026-12-10). Same as step 2, only
 -- table name, prefix and day change. Check each one with: python analytics/compare.py <day> <table>
 --   g002: CREATE TABLE cc_dev.telemetry_g002 ... external_location = '.../parquet/gen=002/' ... = '2026-12-10'
 --   g003: CREATE TABLE cc_dev.telemetry_g003 ... external_location = '.../parquet/gen=003/' ... = '2026-12-10'

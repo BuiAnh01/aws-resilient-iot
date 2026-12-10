@@ -1,4 +1,4 @@
-# T5.3: CloudWatch alarms. State and history are in the console: CloudWatch -> Alarms.
+# CloudWatch alarms (see docs/runbooks/alarms.md). State and history are in the console: CloudWatch -> Alarms.
 
 # Consumer logs one JSON line per message: status COMPLETE (both stores written) or RETRY.
 resource "aws_cloudwatch_log_metric_filter" "esp32_complete" {

@@ -56,7 +56,7 @@ resource "aws_iot_thing_principal_attachment" "device" {
   principal = local.cert_arn[each.key]
 }
 
-# Rule: wrap the device payload in the trusted envelope expected by the consumer (contract T2.2).
+# Rule: wrap the device payload in the trusted envelope expected by the consumer (cloud/validation.py).
 resource "aws_iot_topic_rule" "telemetry" {
   name        = "cc_${local.env}_telemetry" # rule names allow only letters, digits and _
   enabled     = true

@@ -1,4 +1,4 @@
-"""T3.5: compare DynamoDB, raw (Athena) and Parquet (Athena) for one closed UTC day.
+"""Compare DynamoDB, raw (Athena) and Parquet (Athena) for one closed UTC day.
 
 Usage: python analytics/compare.py <day> <parquet_table>
   e.g. python analytics/compare.py 2026-12-09 telemetry_g001

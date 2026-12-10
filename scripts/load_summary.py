@@ -1,4 +1,4 @@
-"""Summarise the accepted T4.4 load runs into a table and a chart (T4.6).
+"""Summarise the accepted load runs in evidence/T4.4 into a table and a chart.
 
 Usage: python scripts/load_summary.py evidence/T4.4 evidence/T4.6
 Reads only the run folders (manifest.json, events.jsonl, reconcile.txt); no AWS calls.

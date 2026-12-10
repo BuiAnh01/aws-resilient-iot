@@ -1,4 +1,4 @@
-"""T3.6: time the three questions on DynamoDB, Athena raw and Athena Parquet, 5 rounds each.
+"""Time the three questions on DynamoDB, Athena raw and Athena Parquet, 5 rounds each.
 
 Usage: python analytics/bench.py <day> <parquet_table> <out_dir>
   e.g. python analytics/bench.py 2026-12-09 telemetry_g001 evidence/T3.6
