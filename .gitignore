@@ -33,6 +33,7 @@ dist/
 !*.example.tfvars
 .DS_Store
 Thumbs.db
+.vscode/
 
 # Evidence is intentionally NOT ignored: review and redact before committing.
 
