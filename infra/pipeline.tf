@@ -94,11 +94,27 @@ resource "aws_iam_role_policy" "consumer" {
   })
 }
 
+# infra/inventory.json ships as a Lambda layer (/opt/inventory.json), so the consumer trusts the
+# same device list Terraform provisions, and adding a device needs no new consumer.zip.
+data "archive_file" "inventory" {
+  type        = "zip"
+  source_file = "${path.module}/inventory.json"
+  output_path = "${path.module}/.terraform/inventory-layer.zip"
+}
+
+resource "aws_lambda_layer_version" "inventory" {
+  layer_name          = "${local.prefix}-inventory"
+  filename            = data.archive_file.inventory.output_path
+  source_code_hash    = data.archive_file.inventory.output_base64sha256
+  compatible_runtimes = ["python3.11"]
+}
+
 resource "aws_lambda_function" "consumer" {
   function_name    = "${local.prefix}-telemetry-consumer"
   role             = aws_iam_role.consumer.arn
   filename         = var.consumer_zip
   source_code_hash = filebase64sha256(var.consumer_zip)
+  layers           = [aws_lambda_layer_version.inventory.arn]
 
   # Must match the zip (evidence T2.1): its compiled wheel (rpds) targets CPython 3.11 x86_64.
   handler       = "cloud.consumer.lambda_handler"
@@ -110,7 +126,7 @@ resource "aws_lambda_function" "consumer" {
   environment {
     variables = {
       APP_ENV               = local.env
-      DEVICE_INVENTORY_PATH = "config/inventory.json" # bundled inside the zip
+      DEVICE_INVENTORY_PATH = "/opt/inventory.json" # from the inventory layer
       DDB_TABLE             = aws_dynamodb_table.telemetry.name
       RAW_BUCKET            = aws_s3_bucket.raw.bucket
     }
