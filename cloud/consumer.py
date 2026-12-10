@@ -6,7 +6,7 @@ import json
 import os
 from pathlib import Path
 from cloud.storage import AwsStore, make_row, persist
-from cloud.validation import load_inventory_devices, parse_utc_timestamp, validate_body
+from cloud.validation import load_inventory_devices, validate_body
 
 
 def process_event(event, store, devices, env, clock=None, emit=None):
@@ -54,9 +54,7 @@ def _init_runtime():
   from botocore.config import Config
 
   env = os.environ.get("APP_ENV", "dev")
-  inventory_path = Path(
-      os.environ.get("DEVICE_INVENTORY_PATH", "config/inventory.json")
-  )
+  inventory_path = Path(os.environ["DEVICE_INVENTORY_PATH"])
   devices = load_inventory_devices(
       json.loads(inventory_path.read_text("utf-8")), env
   )
