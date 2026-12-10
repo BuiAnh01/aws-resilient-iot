@@ -17,15 +17,14 @@ typedef struct {
     uint64_t dropped;
 } sample_queue_t;
 
-// Khởi tạo queue rỗng.
+// Start with an empty queue.
 esp_err_t queue_init(sample_queue_t *queue);
 
-// Thêm mẫu mới; đầy thì bỏ mẫu cũ nhất và tăng dropped.
+// Add a sample; when full, drop the oldest and increment dropped.
 esp_err_t queue_push(sample_queue_t *queue, const sample_t *sample);
 
-// Sao chép các mẫu cũ nhất, không xóa khỏi queue.
-// out_capacity là số phần tử mà mảng out chứa được.
-// out_count nhận số phần tử thực tế đã sao chép.
+// Copy up to out_capacity of the oldest samples without removing them.
+// out_count receives the number copied.
 esp_err_t queue_peek_batch(
     const sample_queue_t *queue,
     sample_t *out,
@@ -33,9 +32,8 @@ esp_err_t queue_peek_batch(
     size_t *out_count
 );
 
-// Chỉ gọi sau ACK đã được delivery kiểm đúng packet/session.
-// batch là bản sao riêng; xóa theo seq, không xóa mù N phần tử đầu.
-// Những seq đã bị drop trước đó được bỏ qua; dropped không thay đổi.
+// Call only after the PUBACK for this exact packet. Removes by seq, not the first N items,
+// because the queue may have dropped some of the batch meanwhile. dropped does not change.
 esp_err_t queue_remove_acked(sample_queue_t *queue,
                              const sample_t *batch, size_t batch_count);
 

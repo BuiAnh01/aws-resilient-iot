@@ -61,7 +61,7 @@ class Evidence:
             row = {"utc": utc_text(self.clock.utc()), "elapsed_s": round(self.clock.now() - self.started, 3)}
             file.write(json.dumps(row | record, separators=(",", ":")) + "\n")
             if name == "generated":
-                # G phải có mẫu trước khi gọi publish, kể cả lúc mất ACK.
+                # The ledger must hold the sample before publish, even if the ACK is lost.
                 file.flush()
                 os.fsync(file.fileno())
 
@@ -177,7 +177,7 @@ class Runner:
 
     def connect(self, source: Source, deadline: float) -> str:
         self.close_connection(source)
-        # AWS giới hạn một CONNECT mỗi giây cho cùng client ID.
+        # AWS IoT allows one CONNECT per second per client ID.
         earliest = source.last_connect + 1.05
         if earliest >= deadline:
             return "connect_window_missed"
@@ -252,7 +252,7 @@ class Runner:
         ramp_start = self.clock.now()
         ramp_end = ramp_start + self.limits.ramp_seconds
         initial = self._map(lambda source: self.connect(source, ramp_end))
-        # Chỉ giữ nguồn có CONNACK và còn kết nối khi bắt đầu cửa sổ.
+        # Count only devices still connected when the window starts.
         connected = sum(source.connected() for source in self.sources)
         manifest.update(
             ramp_s=round(self.clock.now() - ramp_start, 3),
@@ -269,7 +269,7 @@ class Runner:
             slot_start = start + index * SLOT_SECONDS
             slot_end = slot_start + SLOT_SECONDS
             self.clock.sleep_until(slot_start)
-            # Dành thời gian còn lại của mốc cho việc kết nối lại.
+            # Keep the rest of the slot for reconnecting.
             cutoff = slot_end
             if slot < SLOT_COUNT:
                 cutoff -= self.limits.connect_budget(len(self.sources))

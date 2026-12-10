@@ -9,14 +9,14 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 
-class FirmwareT14Tests(unittest.TestCase):
+class FirmwareDeliveryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         compiler = shutil.which("gcc")
         if not compiler:
             raise RuntimeError("Install a C compiler (gcc) and put it in PATH to run firmware host tests")
         cls.directory = tempfile.TemporaryDirectory()
-        cls.binary = Path(cls.directory.name) / "test_t14.exe"
+        cls.binary = Path(cls.directory.name) / "test_delivery.exe"
         compiled = subprocess.run([compiler, "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-g",
             "-I"+str(ROOT/"tests/firmware/support"), "-I"+str(ROOT/"firmware/main"),
             "-I"+str(ROOT/"firmware"), str(ROOT/"tests/firmware/test_delivery.c"),
@@ -35,7 +35,7 @@ class FirmwareT14Tests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
         self.assertIn("PASS:", result.stdout)
 
-    def test_encoded_payload_passes_B_validator(self):
+    def test_encoded_payload_passes_validator(self):
         from cloud.validation import validate_body
         result = subprocess.run([str(self.binary), "emit"], check=True, capture_output=True, text=True)
         raw = result.stdout.strip()

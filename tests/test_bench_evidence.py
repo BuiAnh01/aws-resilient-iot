@@ -39,7 +39,7 @@ class BenchEvidenceTests(unittest.TestCase):
                           "line": f"\x1b[0;32mI task1: {name} {json.dumps(body)}\x1b[0m"})
 
     def cycle(self, seconds, seq, online, include_cloud=True):
-        # UNSYNCED và READ_ERROR vẫn là mẫu nguồn hợp lệ theo contract.
+        # UNSYNCED and READ_ERROR samples are still valid source samples.
         sample = {"seq": str(seq), "sample_ts": None, "clock_quality": "UNSYNCED",
                   "status": "READ_ERROR", "temperature_c": None, "humidity_pct": None}
         self.event(seconds, "A_SAMPLE", {"measured_ms": (seconds + 20) * 1000, "payload": {

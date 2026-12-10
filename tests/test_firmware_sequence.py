@@ -1,4 +1,4 @@
-"""Verify sequence.c against an isolated NVS stub and exercise the P0 report."""
+"""Compile sequence.c against a fake NVS, and check the 100-cycle report of firmware/tools/bench.py."""
 from datetime import UTC, datetime, timedelta
 import json
 from pathlib import Path

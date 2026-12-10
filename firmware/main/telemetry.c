@@ -5,7 +5,7 @@
 #include <string.h>
 #include <time.h>
 
-// Identity giới hạn ASCII theo contract, nên không cần escape JSON tùy ý.
+// IDs are limited to [A-Za-z0-9_-], so they need no JSON escaping.
 static bool valid_id(const char *s)
 {
     if (!s) return false;
@@ -43,7 +43,7 @@ static bool timestamp(int64_t epoch, char out[24])
 #else
     if (!gmtime_r(&value, &utc)) return false;
 #endif
-    // Giới hạn năm để tạo đúng chuỗi YYYY-MM-DDTHH:MM:SSZ.
+    // Limit the year so the string is exactly YYYY-MM-DDTHH:MM:SSZ.
     if (utc.tm_year < 70 || utc.tm_year > 8099) return false;
     return strftime(out, 24, "%Y-%m-%dT%H:%M:%SZ", &utc) == 20;
 }

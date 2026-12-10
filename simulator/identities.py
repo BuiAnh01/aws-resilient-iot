@@ -35,7 +35,7 @@ def inventory(path: Path) -> dict:
 
 def plan_inventory(cohort: str, count: int) -> dict:
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,29}", cohort):
-        raise ValueError("Cohort must contain 1–30 lowercase letters/digits/hyphens")
+        raise ValueError("Cohort must contain 1-30 lowercase letters/digits/hyphens")
     return {
         "schema_version": 1,
         "devices": [
@@ -89,7 +89,7 @@ def load_identities(
             raise ValueError(f"Mismatched or reused certificate for {device_id}")
         seen_fingerprints.add(fingerprint)
 
-        # Kiểm tra CA, tên máy chủ và cặp cert/key trước khi mở kết nối.
+        # Check the CA and the cert/key pair before connecting.
         context = ssl.create_default_context(cafile=str(private_dir / "root-ca.pem"))
         context.load_cert_chain(str(cert), str(key), password=lambda: "")
         result.append(Identity(device_id, int(first_seq), context))
