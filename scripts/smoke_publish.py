@@ -1,6 +1,7 @@
 """Publish one simulated sample as sim-001 to check the dev pipeline end to end.
 
 Usage: python scripts/smoke_publish.py <iot_endpoint> [seq] [temperature_c]
+Other device/environment: set DEVICE and ENV, e.g. DEVICE=rb-sim-001 ENV=rebuild.
 
 - No seq: a new seq (current Unix time) is used.
 - Same seq and temperature again: a duplicate; the consumer stores nothing new.
@@ -8,6 +9,7 @@ Usage: python scripts/smoke_publish.py <iot_endpoint> [seq] [temperature_c]
 """
 
 import json
+import os
 import sys
 import time
 from datetime import UTC, datetime
@@ -15,13 +17,14 @@ from pathlib import Path
 
 from paho.mqtt import client as mqtt
 
-DEVICE = "sim-001"
+DEVICE = os.environ.get("DEVICE", "sim-001")
+ENV = os.environ.get("ENV", "dev")
 CERTS = Path(__file__).resolve().parents[1] / ".local" / "certs"
 
 endpoint = sys.argv[1]
 seq = sys.argv[2] if len(sys.argv) > 2 else str(int(time.time()))
 temperature = float(sys.argv[3]) if len(sys.argv) > 3 else 25.5
-topic = f"cc/dev/{DEVICE}/telemetry"
+topic = f"cc/{ENV}/{DEVICE}/telemetry"
 now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 payload = {

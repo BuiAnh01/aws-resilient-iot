@@ -63,7 +63,7 @@ data "aws_caller_identity" "me" {}
 resource "terraform_data" "env_check" {
   lifecycle {
     precondition {
-      condition     = contains(["dev", "prod"], local.env)
+      condition     = local.env != "default"
       error_message = "Select an environment first: terraform workspace select dev"
     }
   }
