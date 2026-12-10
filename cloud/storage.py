@@ -3,7 +3,6 @@
 from copy import deepcopy
 from datetime import datetime
 import json
-from typing import Any, Dict, Tuple
 from botocore.exceptions import ClientError
 from cloud.canonical import compute_sample_hash
 
@@ -61,7 +60,7 @@ def make_row(
   }
 
 
-def persist(store: Any, candidate: dict, now: datetime) -> Tuple[dict, bool]:
+def persist(store, candidate: dict, now: datetime) -> tuple[dict, bool]:
   """Execute the 3-step dual-store persistence flow:
 
   1. Write intent to DynamoDB (complete = False).

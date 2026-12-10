@@ -8,16 +8,6 @@
 #define STORE_CAPACITY 20u    /* RAM buffer capacity for intermittent network outages */
 #define STORE_BATCH_MAX 6u    /* Maximum samples per catch-up batch */
 
-typedef enum {
-    CLOCK_SYNCED,
-    CLOCK_UNSYNCED
-} clock_quality_t;
-
-typedef enum {
-    STATUS_OK,
-    STATUS_READ_ERROR
-} sensor_status_t;
-
 /* Single measurement representation in memory */
 typedef struct {
     uint64_t seq;                 /* Monotonic non-reusable sequence allocated from NVS */

@@ -1,8 +1,12 @@
-# Evidence T0.2@base: AWS Account Confirmation
+# T0.2 · AWS account
 
-- **Account ID: 265544358082**
-- **Region:** ap-southeast-2 (Asia Pacific - Sydney)
-- **Organization ID:** o-7wjcmpwadv
-- **Plan:** Free plan ( 183 days left, Expire 23/04/2027)
-- **Credit:** 120.00 USD (Up to 200 USD when complete AWS explore)
-- **Status:** READY
+- **task:** [T0.2](../../docs/tasks.md). Owner Ngo Duc Anh, reviewer Bui Quang Nam Anh.
+- **checked:** 2026-11-07
+- **status:** READY
+
+| Item | Value |
+| --- | --- |
+| Account ID | 265544358082 |
+| Region | ap-southeast-2 (Sydney) |
+| Plan | Free plan, expires 2027-04-23 (183 days left when checked) |
+| Initial credit | 120 USD; up to 200 USD after the AWS Explore activities. Usage so far is in [T5.5](../T5.5/run.md) |

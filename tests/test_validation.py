@@ -58,10 +58,6 @@ class TestValidation(unittest.TestCase):
         }
         return json.dumps(envelope)
 
-    # ══════════════════════════════════════════════════════════════════════
-    # VALID INPUT TEST CASES
-    # ══════════════════════════════════════════════════════════════════════
-
     def test_valid_payload_success(self):
         """Happy path: Valid message envelope and payload decode successfully."""
         body = self._wrap_envelope(self.valid_payload)
@@ -93,10 +89,6 @@ class TestValidation(unittest.TestCase):
         decoded, _, _ = validate_body(body, self.devices, self.env)
         self.assertIsNone(decoded["samples"][0]["sample_ts"])
         self.assertIsNone(decoded["samples"][0]["temperature_c"])
-
-    # ══════════════════════════════════════════════════════════════════════
-    # INVALID INPUT TEST CASES
-    # ══════════════════════════════════════════════════════════════════════
 
     def test_reject_seq_exceeding_uint64(self):
         """Reject sequence number exceeding uint64 ceiling (2^64)."""

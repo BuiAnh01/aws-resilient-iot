@@ -17,16 +17,36 @@
 
 ---
 
-## 2. Verified Constraints
+## 2. Ingestion Validation Categories & Verified Constraints
 
-- **Wire Payload Size:** Bounded under 2048 bytes (single sample ~360 B, max 6-sample batch ~1.1 KiB).
-- **Sequence Number:** Encoded as string representation of `uint64` (`^(0|[1-9][0-9]{0,19})$`) to avoid IEEE-754 precision loss.
-- **Batching:** `samples` array constrained to `1..6` items for catch-up retransmission.
-- **Timestamp & Clock Quality:**
-  - `sample_ts` strictly ISO-8601 UTC ending in `Z`. Timezone offsets (e.g., `+07:00`) are rejected.
-  - If `clock_quality == "UNSYNCED"`, `sample_ts` must be `null` to avoid epoch-1970 data corruption.
-- **Read Error Handling:** If `status == "READ_ERROR"`, both `temperature_c` and `humidity_pct` must be `null`.
-- **Identity Isolation:** Wire payload excludes `env`, `run_id`, and `topic`. Broker injects trusted metadata via Rule envelope (`client_id`, `topic`, `rule_received_ms`).
+All cloud-side validation logic implemented in `cloud/validation.py` is categorized into three strict tiers:
+
+### Group A: Mandatory Checks
+- **Wire Payload Size:** Bounded strictly under 2048 bytes (single sample ~360 B, max 6-sample batch ~1.1 KiB). SQS body envelope bounded to $\le 16\text{ KiB}$.
+- **Schema Compliance:** Strict validation against Draft 2020-12 schema (`schema_version`, `device_id`, `boot_id`, `publish_ts`, `power_profile`, `samples` array of 1..6 items).
+- **Sequence Number Bounds & Uniqueness:**
+  - Encoded as string representation of `uint64` (`^(0|[1-9][0-9]{0,19})$`) to avoid IEEE-754 precision loss.
+  - Value bounded strictly: $0 \le \text{seq} \le 2^{64}-1$ (`18446744073709551615`).
+  - Intra-packet duplicate sequence numbers rejected immediately via tracking set.
+- **Zero-Trust Identity Cross-Check:**
+  - Strict equality: `envelope.client_id == payload.device_id == inventory.device_id`.
+  - Ingestion topic pattern matching: `cc/{env}/{device_id}/telemetry`.
+  - Ingestion rule metadata validation: `rule_received_ms` must be non-negative integer.
+
+### Group B: Conditional Checks (Business Rules)
+- **Status-Dependent Measurements:**
+  - If `status == "OK"`: `temperature_c` and `humidity_pct` are **required** to be non-null finite numbers.
+  - If `status == "READ_ERROR"`: `temperature_c` and `humidity_pct` **must be null**.
+- **Clock Quality-Dependent Timestamps:**
+  - If `clock_quality == "SYNCED"`: `sample_ts` **must be non-null**, strictly ISO-8601 UTC ending in `Z`.
+  - If `clock_quality == "UNSYNCED"`: `sample_ts` **must be null** to prevent epoch-1970 data corruption.
+- **Source Configuration Consistency:**
+  - `payload.power_profile == "simulated"` if and only if `inventory[device_id].source == "simulated"`.
+
+### Group C: Optional Checks (Validated Strictly When Present)
+- **Publish Timestamp:** If `publish_ts` is provided (not null), it must be a valid ISO-8601 UTC timestamp ending in `Z`.
+- **Sample Timestamp:** If `sample_ts` is provided (not null), it must be a valid ISO-8601 UTC timestamp ending in `Z`. Timezone offsets (e.g., `+07:00`) are rejected.
+- **Sensor Measurements:** If `temperature_c` or `humidity_pct` are present, values must be strictly finite floating-point numbers (`math.isfinite()`). Non-finite values (`NaN`, `Infinity`) or JSON format violations are rejected.
 
 ---
 

@@ -1,92 +1,33 @@
-# Evidence T2.1@code: Lambda Consumer Artifact
+# T2.1 · Lambda consumer package
 
-- **schema_version:** 1
-- **producer_task:** T2.1@code
-- **producer:** Member B
-- **reviewer:** Member C
-- **artifact_path:** dist/consumer.zip
-- **artifact_sha256:** FE72F1A8B56A57744A4A2A2AC1BBA7914DF111F0BE79FB66EA9D7FE29A5C031E
-- **runtime:** python3.11
-- **architecture:** x86_64
-- **handler:** cloud.consumer.lambda_handler
-- **dependency_lock:** requirements.txt (Linux x86_64 wheels)
-- **inventory_reference:** contracts/inventory.example.json
-- **status:** READY
-- **known_blockers:** Offline packaging and local simulation completed successfully. Live cloud deployment and IAM execution permissions will be verified during Member C's Terraform task (T5.1).
+- **task:** [T2.1](../../docs/tasks.md). Owner Ngo Duc Anh, reviewer Bui Quang Nam Anh.
+- **artifact:** `dist/consumer.zip`, built by `scripts/package_lambda.py`
+- **artifact SHA-256:** C57D43183090084E713EA15EE9466CAF849BD2E03D2B7275AB6E2CAB7043CAAA, built with Python 3.11.18 and deployed to dev on 2026-12-10 at 18:30 UTC. AWS reports the same hash for the deployed function (`CodeSha256` `xX1DGDCQ…` in base64). Each build stores new file times in the zip, so a rebuild gives a different hash.
+- **runtime:** Python 3.11, x86_64, handler `cloud.consumer.lambda_handler`
+- **status:** DEPLOYED to dev
 
----
+## Contents
 
-## 1. Package Specification
+- `cloud/`: `consumer.py` (SQS batch handler), `validation.py`, `canonical.py` (sample hash), `storage.py` (DynamoDB and S3 writes).
+- `contracts/telemetry-v1.schema.json`.
+- The packages in `requirements.txt`, as Linux x86_64 wheels.
 
-The packaged ZIP artifact (`dist/consumer.zip`) bundles all necessary modules, contracts, configuration, and binary Linux wheels required for Serverless AWS Lambda execution:
+The device list is not in the zip. Terraform ships `infra/inventory.json` as a Lambda layer at `/opt/inventory.json` and sets `DEVICE_INVENTORY_PATH` to it. The Lambda also needs `APP_ENV`, `DDB_TABLE` and `RAW_BUCKET` (see `infra/pipeline.tf`).
 
-* **Lambda Entry Point:** `cloud.consumer.lambda_handler`
-* **Internal Modules:**
-  * `cloud/validation.py`: Zero-trust input sanitization, JSON Schema Draft 2020-12 validation, identity matching, and strict timestamp verification.
-  * `cloud/canonical.py`: Number normalization and canonical SHA-256 calculation for deduplication and idempotency.
-  * `cloud/storage.py`: Dual-store persistence protocol (DynamoDB intent + Raw S3 JSON) with `MemoryStore` (local mock) and `AwsStore` (production SDK).
-  * `cloud/consumer.py`: SQS batch processor with partial batch failure isolation (`batchItemFailures`) and structured CloudWatch logging.
-* **Contracts & Schemas:**
-  * `contracts/telemetry-v1.schema.json`
-* **Device Inventory:**
-  * `config/inventory.json` (Sanitized whitelist containing reviewed non-secret device metadata).
-* **Vendor Dependencies:**
-  * `boto3==1.43.114`
-  * `jsonschema==4.26.0` (including `attrs`, `rpds-py`, `referencing`, and `jsonschema-specifications` for `manylinux2014_x86_64`).
+## What the consumer checks
 
----
+1. The SQS body is at most 16 KiB and the decoded payload is under 2048 bytes.
+2. The payload matches the schema. JSON with duplicate keys, `NaN` or `Infinity` is rejected.
+3. The device is in the inventory, its client ID matches, and the topic is `cc/{env}/{device_id}/telemetry`.
+4. `power_profile` is `simulated` exactly when the inventory says the device is simulated.
+5. Timestamps are UTC and end in `Z`; `seq` is at most 2^64 − 1 and unique within the message.
 
-## 2. Invariant & Contract Verification Summary
+Each SQS message is handled on its own. A failure adds its message ID to `batchItemFailures`, so SQS retries only that message. Storage is described in [T3.3](../T3.3/dual-write.md).
 
-All technical criteria and reviewer review points have been addressed and validated offline:
+Tests: `tests/test_validation.py` (11 tests) and the storage tests listed in `tests/README.md`.
 
-1. **Strict Payload & Envelope Size Bounds:**
-   * Outer SQS body strictly bounded to $\le 16\text{ KiB}$.
-   * Decoded raw UTF-8 telemetry JSON strictly enforced $< 2048\text{ bytes}$.
-2. **Sequence Number Integrity:**
-   * Sequence numbers validated against numerical ceiling: $0 \le \text{seq} \le 2^{64}-1$ (`18446744073709551615`).
-   * Intra-packet duplicate sequence numbers are rejected immediately via set tracking.
-3. **Strict ISO-8601 UTC Timestamps:**
-   * Validator configured with `Draft202012Validator(SCHEMA, format_checker=FormatChecker())`.
-   * All timestamps (`sample_ts`, `publish_ts`) must conform to ISO-8601 and end with trailing `Z` (`00:00` UTC offset). Malformed strings (e.g., `"abcZ"` or local timezone offsets like `+07:00`) are rejected.
-4. **Zero-Trust Identity Cross-Check:**
-   * Strict equality enforced: `envelope.client_id == payload.device_id == inventory.device_id`.
-   * Topic pattern validation: `cc/{env}/{device_id}/telemetry`.
-   * Source power profile consistency check: `simulated` vs `real` (`P0`).
-5. **Partial Batch Failure Isolation:**
-   * Lambda isolates per-record processing within a try-except block.
-   * Failed messages append their `messageId` to `batchItemFailures`, ensuring SQS retries only erroneous records while acknowledging successful items.
-6. **Dual-Store Resilience Protocol:**
-   * Step 1: Write intent to DynamoDB with `complete = False` and conditional check `attribute_not_exists(pk) AND attribute_not_exists(seq)`.
-   * Step 2: Upload raw JSON object to S3 with `IfNoneMatch="*"`.
-   * Step 3: Update DynamoDB to `complete = True` conditional on matching `sample_hash`.
-   * Retries on partial failures verify S3 upload completion prior to updating DynamoDB, preventing orphaned records.
+## Check after deploy (2026-12-10, UTC)
 
----
-
-## 3. Terraform Handoff Interface for Member C (T5.1)
-
-Member C can incorporate this artifact directly into Terraform using:
-
-```hcl
-resource "aws_lambda_function" "telemetry_consumer" {
-  filename         = "${path.module}/../../dist/consumer.zip"
-  source_code_hash = "FE72F1A8B56A57744A4A2A2AC1BBA7914DF111F0BE79FB66EA9D7FE29A5C031E"
-  function_name    = "cc-${var.env}-telemetry-consumer"
-  role             = aws_iam_role.consumer_lambda.arn
-  handler          = "cloud.consumer.lambda_handler"
-  runtime          = "python3.11"
-  architectures    = ["x86_64"]
-  timeout          = 10
-  memory_size      = 256
-
-  environment {
-    variables = {
-      APP_ENV                = var.env
-      DEVICE_INVENTORY_PATH  = "config/inventory.json"
-      DDB_TABLE              = aws_dynamodb_table.telemetry.name
-      RAW_BUCKET             = aws_s3_bucket.raw.bucket
-    }
-  }
-}
-```
+- `smoke_publish.py` as `sim-001`, seq `1796927421`: PUBACK, log line `"status":"COMPLETE"` at 18:30:33, DynamoDB `complete = true` with `stored_ts` 18:30:32.8, one S3 object of 393 bytes.
+- The same message sent again: a second `COMPLETE` line at 18:30:45, still one S3 object, `stored_ts` unchanged.
+- DLQ: 0 messages.

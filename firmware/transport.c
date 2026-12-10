@@ -13,7 +13,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
-#include "network_config.h" // Sinh từ config local; không ghi secret vào Git.
+#include "network_config.h" // Generated from local config; no secrets in Git.
 
 static const char *TAG = "transport";
 #define WIRE_CAPACITY 2048
@@ -38,8 +38,8 @@ static portMUX_TYPE state_lock = portMUX_INITIALIZER_UNLOCKED;
 static bool connected, failed, clock_valid, network_active;
 static uint32_t generation, request_id;
 static uint64_t session_counter;
-// Mỗi client chỉ thuộc MỘT session; không đổi nhãn khi có reconnect.
-// Worker destroy client cũ xong mới ghi lại context này.
+// Each client belongs to exactly ONE session; never relabel it on reconnect.
+// The worker rewrites this context only after destroying the old client.
 typedef struct { uint64_t session; } client_context_t;
 static client_context_t client_context;
 static esp_mqtt_client_handle_t client;
@@ -55,7 +55,7 @@ void transport_clock(bool *synced, int64_t *epoch_s)
     if (epoch_s) *epoch_s = valid ? (int64_t)time(NULL) : 0;
 }
 
-// Làm tròn xuống: không cố chờ thêm một tick sau deadline.
+// Round down: do not wait an extra tick past the deadline.
 static TickType_t remaining_ticks(int64_t deadline)
 {
     int64_t left = deadline - transport_now_ms();
@@ -87,12 +87,12 @@ static void on_wifi(void *arg, esp_event_base_t base, int32_t id, void *data)
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED && active) {
         wifi_event_sta_disconnected_t *disconnected = data;
         ESP_LOGW(TAG, "WiFi disconnected reason=%u", (unsigned)disconnected->reason);
-        // Không có vòng retry vô hạn trên task ứng dụng.
+        // No unbounded retry loop on the application task.
         esp_wifi_connect();
     }
     if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP && active) {
         ESP_LOGI(TAG, "WiFi got IP; starting SNTP");
-        // Bắt đầu/restart SNTP sau khi có IP, tránh gửi DNS trước khi có mạng.
+        // Start/restart SNTP after getting an IP, so no DNS query is sent before the network is up.
         esp_netif_sntp_start();
     }
 }
@@ -101,8 +101,8 @@ static void on_mqtt(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     (void)base;
     esp_mqtt_event_handle_t event = data;
-    // Context được cấp cho chính client phát ra event, không dùng session
-    // "mới nhất" để dán nhãn ACK của client cũ.
+    // The context belongs to the client that raised the event; never use the
+    // "latest" session to label an old client's ACK.
     uint64_t session = ((client_context_t *)arg)->session;
     portENTER_CRITICAL(&state_lock);
     if (id == MQTT_EVENT_CONNECTED) connected = true;
@@ -114,14 +114,15 @@ static void on_mqtt(void *arg, esp_event_base_t base, int32_t id, void *data)
     if (id == MQTT_EVENT_CONNECTED)
         ESP_LOGI(TAG, "MQTT connected session=%" PRIu64, session);
     if (id == MQTT_EVENT_DISCONNECTED || id == MQTT_EVENT_ERROR)
-        ESP_LOGW(TAG, "MQTT event=%ld session=%" PRIu64, (long)id, session);
+        ESP_LOGW(TAG, "MQTT %s session=%" PRIu64,
+                 id == MQTT_EVENT_ERROR ? "error" : "disconnected", session);
     if (id == MQTT_EVENT_PUBLISHED) {
         transport_event_t ack = {
             .kind = TRANSPORT_EVENT_PUBACK,
             .session = session,
             .packet_id = event->msg_id,
         };
-        // Nếu đầy queue event, fail closed: không giả ACK thành công.
+        // If the event queue is full, fail closed: never fake a successful ACK.
         if (xQueueSend(events, &ack, 0) != pdTRUE) {
             portENTER_CRITICAL(&state_lock);
             failed = true;
@@ -132,7 +133,7 @@ static void on_mqtt(void *arg, esp_event_base_t base, int32_t id, void *data)
 
 static esp_err_t network_init(void)
 {
-    // Không dùng erase để "sửa" lỗi NVS; seq_nvs cũng không bị đụng tới.
+    // Do not erase to "fix" NVS errors; seq_nvs is not touched either.
     esp_err_t result = nvs_flash_init();
     if (result != ESP_OK) return result;
     result = esp_netif_init();
@@ -152,10 +153,11 @@ static esp_err_t network_init(void)
         return result;
     if ((result = esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_wifi, NULL)) != ESP_OK)
         return result;
-    esp_sntp_config_t sntp = ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
+    // pool.ntp.org did not answer over the 4G hotspot (2026-12-10); time.google.com did.
+    esp_sntp_config_t sntp = ESP_NETIF_SNTP_DEFAULT_CONFIG("time.google.com");
     sntp.sync_cb = on_sync;
     sntp.start = false;
-    // SNTP chạy nền khi có IP, đồng hồ chỉ được đánh SYNCED sau callback thật.
+    // SNTP runs in the background once there is an IP; the clock is marked SYNCED only after a real callback.
     if ((result = esp_netif_sntp_init(&sntp)) != ESP_OK) return result;
     return esp_wifi_start();
 }
@@ -163,7 +165,7 @@ static esp_err_t network_init(void)
 static void destroy_client(void)
 {
     if (client) {
-        // Các hàm này có thể chặn: chỉ worker gọi, không nằm trên task lấy mẫu.
+        // These calls can block: only the worker calls them, never the sampling task.
         esp_mqtt_client_stop(client);
         esp_mqtt_client_destroy(client);
         client = NULL;
@@ -185,7 +187,7 @@ static transport_result_t connect_worker(const request_t *request)
     failed = false;
     portEXIT_CRITICAL(&state_lock);
     esp_wifi_connect();
-    // TLS cần giờ hợp lệ để kiểm hạn chứng chỉ. Không tắt verify để né NTP.
+    // TLS needs a valid time to check certificate dates. Do not disable verification to skip NTP.
     while (current(request)) {
         bool synced;
         transport_clock(&synced, NULL);
@@ -195,7 +197,7 @@ static transport_result_t connect_worker(const request_t *request)
     if (!current(request)) return TRANSPORT_TIMEOUT;
     int64_t remaining_ms = request->deadline - transport_now_ms();
     if (remaining_ms <= 0) return TRANSPORT_TIMEOUT;
-    // TLS qua mạng WiFi có thể mất hơn 1 giây. Giới hạn theo deadline của đợt gửi.
+    // TLS over WiFi can take more than 1 s. Bound it by the batch deadline.
     int socket_timeout_ms = remaining_ms < 5000 ? (int)remaining_ms : 5000;
     if (session_counter == UINT64_MAX) return TRANSPORT_NETWORK_ERROR;
     client_context.session = ++session_counter;
@@ -207,7 +209,7 @@ static transport_result_t connect_worker(const request_t *request)
         .credentials.authentication.key = NETWORK_PRIVATE_KEY,
         .session.protocol_ver = MQTT_PROTOCOL_V_3_1_1,
         .session.disable_clean_session = false,
-        // Delivery điều khiển attempt; không tự reconnect rồi tái nhãn ACK cũ.
+        // Delivery drives each attempt; do not auto-reconnect and relabel an old ACK.
         .network.disable_auto_reconnect = true,
         .network.timeout_ms = socket_timeout_ms,
         .buffer.size = 4096,
@@ -252,8 +254,8 @@ static void worker(void *arg)
                 bool ready = connected && !failed;
                 portEXIT_CRITICAL(&state_lock);
                 if (ready) {
-                    // enqueue sao chép payload vào outbox, tránh publish đồng bộ
-                    // chặn socket trên task ứng dụng. Worker còn cách ly lock nội bộ.
+                    // enqueue copies the payload into the outbox, so a synchronous publish does not
+                    // block the socket on the application task. The worker also isolates the internal lock.
                     int id = esp_mqtt_client_enqueue(client, NETWORK_TOPIC,
                         request.payload, (int)request.size, 1, 0, true);
                     reply.result = id > 0 ? TRANSPORT_READY : TRANSPORT_NETWORK_ERROR;
@@ -261,7 +263,7 @@ static void worker(void *arg)
                 } else reply.result = TRANSPORT_NETWORK_ERROR;
             }
         }
-        // Không giao kết quả của thao tác đã quá hạn/hủy như thành công.
+        // Do not report an expired or cancelled operation as a success.
         if (!current(&request)) reply.result = TRANSPORT_TIMEOUT;
         xQueueSend(responses, &reply, 0);
     }
@@ -294,7 +296,7 @@ static transport_result_t exchange(request_t *request, publish_token_t *token)
         response_t reply;
         if (xQueueReceive(responses, &reply, remaining_ticks(request->deadline)) != pdTRUE)
             return TRANSPORT_TIMEOUT;
-        if (reply.id != request->id) continue; // Kết quả trễ của request cũ.
+        if (reply.id != request->id) continue; // Late result of an old request.
         if (transport_now_ms() >= request->deadline) return TRANSPORT_TIMEOUT;
         if (token && reply.result == TRANSPORT_READY) *token = reply.token;
         return reply.result;
@@ -314,7 +316,7 @@ transport_result_t transport_publish(const char *payload, size_t size,
     if (!payload || !token || size == 0 || size >= WIRE_CAPACITY)
         return TRANSPORT_NETWORK_ERROR;
     request_t request = { .kind = REQUEST_PUBLISH, .deadline = deadline_ms, .size = size };
-    memcpy(request.payload, payload, size); // Copy trước khi trả về, không giữ con trỏ caller.
+    memcpy(request.payload, payload, size); // Copy before returning; do not keep the caller's pointer.
     return exchange(&request, token);
 }
 
@@ -338,7 +340,7 @@ transport_result_t transport_next_event(int64_t deadline_ms, transport_event_t *
 void transport_close(void)
 {
     portENTER_CRITICAL(&state_lock);
-    generation++; // Request cũ không được trả kết quả thành công sau lệnh hủy.
+    generation++; // An old request must not return success after a cancel.
     network_active = false;
     connected = false;
     portEXIT_CRITICAL(&state_lock);
