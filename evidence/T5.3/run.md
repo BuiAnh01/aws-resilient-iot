@@ -1,6 +1,6 @@
-# Evidence T5.3@base: Alarms and runbook
+# T5.3 · Alarms and runbook
 
-- **producer_task:** T5.3@base (owner Member C).
+- **task:** [T5.3](../../docs/tasks.md). Owner Bui Quang Nam Anh.
 - **date (UTC):** 2026-12-10, 05:12–08:10
 - **environment:** live AWS dev, ap-southeast-2.
 - **code:** `infra/alarms.tf` (applied 05:12Z; `terraform plan` after the tests: "No changes"), runbook `docs/runbooks/alarms.md`, `scripts/smoke_publish.py` (unchanged).

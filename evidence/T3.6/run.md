@@ -1,6 +1,6 @@
-# Evidence T3.6@base: Query timing on the three paths
+# T3.6 · Query timing on the three paths
 
-- **producer_task:** T3.6@base (owner Member C, reviewer Member A).
+- **task:** [T3.6](../../docs/tasks.md). Owner Bui Quang Nam Anh, reviewer Tran Le Tuan Anh.
 - **date (UTC):** 2026-12-10, 04:29:13–04:30:22
 - **environment:** live AWS dev, ap-southeast-2. Client: the same Windows laptop as in T4.4 (Vietnam → Sydney), Python 3.14, boto3.
 - **code:** `analytics/bench.py` (same three questions as `analytics/compare.py`).
@@ -24,7 +24,7 @@ python analytics/bench.py 2026-12-09 telemetry_g001 evidence/T3.6
   - **Athena engine ms** and **scanned bytes**.
   - **DynamoDB consumed RCU**, summed over all pages.
   - **result_ok:** the answer equals the first answer to that question.
-- Raw data: `runs.csv` (45 rows). Table: `summary.md`.
+- Raw data: `runs.csv` (45 rows).
 
 ## 2. Results (n = 5 per question and path: median, min–max)
 

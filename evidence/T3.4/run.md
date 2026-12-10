@@ -1,6 +1,6 @@
-# Evidence T3.4@base: Raw → Parquet (generation 001)
+# T3.4 · Raw → Parquet (generation 001)
 
-- **producer_task:** T3.4@base (owner Member C, reviewer Member A).
+- **task:** [T3.4](../../docs/tasks.md). Owner Bui Quang Nam Anh, reviewer Tran Le Tuan Anh.
 - **date (UTC):** 2026-12-10, 03:2x
 - **environment:** live AWS dev, region ap-southeast-2, Athena workgroup `primary` (engine default), query results in `s3://cc-dev-raw-<account-id>/athena-results/`.
 - **code:** `analytics/create_parquet.sql`. Each statement was run by hand with `aws athena start-query-execution`, one at a time. No crawler, no Glue ETL job, no schedule.

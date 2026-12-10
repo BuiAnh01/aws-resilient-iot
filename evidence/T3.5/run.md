@@ -1,6 +1,6 @@
-# Evidence T3.5@base: DynamoDB / raw / Parquet comparison and late data
+# T3.5 · DynamoDB / raw / Parquet comparison and late data
 
-- **producer_task:** T3.5@base (owner Member C, reviewer Member A).
+- **task:** [T3.5](../../docs/tasks.md). Owner Bui Quang Nam Anh, reviewer Tran Le Tuan Anh.
 - **date (UTC):** 2026-12-10, 03:4x–04:00
 - **environment:** live AWS dev, ap-southeast-2. Athena workgroup `primary`, Glue database `cc_dev` (see `evidence/T3.4/run.md`).
 - **code:** `analytics/compare.py`, `analytics/create_parquet.sql`, `scripts/smoke_publish.py` (unchanged).

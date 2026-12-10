@@ -1,6 +1,6 @@
-# Evidence T4.6@base: Load summary (10 vs 100 simulated sources)
+# T4.6 · Load summary (10 vs 100 simulated sources)
 
-- **producer_task:** T4.6@base (owner Member C, reviewer Member A).
+- **task:** [T4.6](../../docs/tasks.md). Owner Bui Quang Nam Anh, reviewer Tran Le Tuan Anh.
 - **input:** the six accepted runs in `evidence/T4.4/` (3 × 10 sources, 3 × 100 sources). The failed run `dev-cohort10-run03` is skipped by the script because its status is not `completed`; it is described in `evidence/T4.4/run.md`.
 - **code:** `scripts/load_summary.py` (reads only the run folders, no AWS calls).
 - **status:** DONE, waiting for review.

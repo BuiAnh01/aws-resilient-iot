@@ -1,11 +1,11 @@
-# Evidence T5.5/T5.6@base: Usage, billing and cost estimate
+# T5.5 and T5.6 · Usage, billing and cost estimate
 
-- **producer_task:** T5.5@base and T5.6@base, done together (owner Member C).
+- **task:** [T5.5 and T5.6](../../docs/tasks.md), done together. Owner Bui Quang Nam Anh.
 - **date:** 2026-12-10. Billing day analysed: **2026-12-09 (UTC)**. It is the busiest day so far: the six T4.4 load runs plus the ESP32 sending all day.
 - **sources:**
   - Cost Explorer: console screenshots `before-credit.png` (Group by: Usage type) and `after-credit.png` (Group by: Charge type), plus the same query in the CLI for exact amounts (`aws ce get-cost-and-usage`, filter `RECORD_TYPE = Usage`, group by service and usage type). The console rounds to whole cents.
   - CloudWatch metrics for the same UTC day (our own counters).
-- **status:** DONE, waiting for review. Not done: the permission-violation test (team decision; wrong-certificate tests are in T4.5).
+- **status:** DONE, waiting for review. Not done: the permission-violation test (team decision). Wrong-certificate and wrong-topic tests are in [T1.2](../T1.2/Tls.md).
 
 ## 1. Billing for 2026-12-09
 
@@ -53,7 +53,7 @@ Unit price = cost ÷ quantity from Cost Explorer, i.e. the rate actually charged
 
 ## 4. Estimate: one ESP32 for a month (before free tier and credits)
 
-Assumption: 1 device, 1 sample per minute → 43,200 samples per month. Prices from section 2. Rates under the free tier use the public price list (the reference prices of the project brief; region rate not checked) and are marked "ref".
+Assumption: 1 device, 1 sample per minute → 43,200 samples per month. Prices from section 2. Rates under the free tier use the public price list (region rate not checked) and are marked "ref".
 
 | Item | Monthly quantity | Cost (USD) |
 |---|---|---|
@@ -67,7 +67,7 @@ Assumption: 1 device, 1 sample per minute → 43,200 samples per month. Prices f
 | CloudWatch alarms | 4 | 0.40 (ref 0.10 per alarm) |
 | **Total** | | **≈ 1.09 per month** |
 
-- This is far below the project limits: review at 10 USD and stop at 15 USD before credits.
+- This is far below the team's limits: review at 10 USD and stop at 15 USD before credits.
 - About 60 % of the total is S3 PUT, CloudWatch alarms and SQS polling. None of these grows with the amount of data in the same way as the samples.
 - Batching several samples into one raw object would cut the largest per-sample cost.
 - The load test (1,650 messages) cost far below 1 cent per run level.

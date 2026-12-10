@@ -1,10 +1,12 @@
 # T5.4 · Clean clone, CI and rebuild
 
-Status: DONE. Date: 2026-12-10 (times in UTC). Operator: C.
+- **task:** [T5.4](../../docs/tasks.md). Owner Bui Quang Nam Anh.
+
+Status: DONE. Date: 2026-12-10 (times in UTC).
 
 ## 1. CI
 
-Draft PR #5 (`C/terraform` → `main`) ran the workflow on commit `2da274a`: run `48512193096`, conclusion **success**, 09:12:41–09:16:03Z.
+A pull request to `main` ran the workflow on commit `2da274a`: run `48512193096`, conclusion **success**, 09:12:41–09:16:03Z.
 
 | Job | Checks |
 | --- | --- |
@@ -12,11 +14,11 @@ Draft PR #5 (`C/terraform` → `main`) ran the workflow on commit `2da274a`: run
 | `cloud-tests` | `pip install -r requirements-dev.txt`, `unittest tests/test_validation.py` |
 | `terraform-check` | `terraform fmt -check -recursive`, `init -backend=false`, `validate` (Terraform 1.17.3) |
 
-Before this PR the repository had no workflow run at all: `ci.yml` runs only on a push or pull request to `main`, and `main` has no `ci.yml`.
+This was the first CI run of the repository. `ci.yml` runs only on a push or pull request to `main`, and until that pull request `main` did not contain `ci.yml`.
 
 ## 2. Clean clone and rebuild
 
-A fresh `git clone --branch C/terraform` in an empty folder, then a full stack in a separate Terraform workspace `rebuild` (resources `cc-rebuild-*`). The `dev` workspace was not touched except for the fix in section 3.
+A fresh `git clone` in an empty folder, then a full stack in a separate Terraform workspace `rebuild` (resources `cc-rebuild-*`). The `dev` workspace was not touched except for the fix in section 3.
 
 | Step | Start | Time |
 | --- | --- | --- |
@@ -65,6 +67,6 @@ The first delivery failed at Lambda init and was retried by SQS after the 60 s v
 
 ## 5. Limits
 
-- The slice used a simulated device on the real AWS pipeline. The ESP32 was not moved to `rebuild`: that needs a firmware build with another topic, which is A's part.
+- The slice used a simulated device on the real AWS pipeline. The ESP32 was not moved to `rebuild`: that needs a firmware build with another topic, which is Tran Le Tuan Anh's part.
 - The ESP32 had stopped sending at about 08:17Z (last seq 627), before this test, so it could not be used to check dev after the layer change. The `cc-dev-esp32-no-fresh-sample` alarm was in ALARM, as expected.
 - One run only, from one laptop. The times include the network from Vietnam to Sydney.
