@@ -1,0 +1,31 @@
+{
+  "run_id": "dev-cohort10-run01",
+  "mode": "aws_dev",
+  "device_ids": [
+    "sim-load-001",
+    "sim-load-002",
+    "sim-load-003",
+    "sim-load-004",
+    "sim-load-005",
+    "sim-load-006",
+    "sim-load-007",
+    "sim-load-008",
+    "sim-load-009",
+    "sim-load-010"
+  ],
+  "seed": 3141,
+  "boot_id": "sim-814e059c0ccc450f8712078ac0d754fb",
+  "limits": {
+    "connect_per_sec": 10,
+    "publish_per_sec": 10,
+    "parallel": 20,
+    "max_clients": 100,
+    "ramp_seconds": 300,
+    "connect_timeout": 3,
+    "puback_timeout": 3
+  },
+  "started_utc": "2026-12-09T09:34:24.791Z",
+  "synced_clock": false,
+  "slots": [],
+  "status": "aborted"
+}

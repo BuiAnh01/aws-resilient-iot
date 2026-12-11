@@ -1,9 +1,14 @@
-# Runtime dependencies for the Python components of this project.
-# Add packages required to run the implemented applications and scripts.
-# Keep development-only tools in requirement-dev.txt.
-#
-# Install with:
-#   python -m pip install -r requirement.txt
-#
-# Add dependencies as components are implemented.
-# Do not add speculative or unused packages.
+# Lambda runtime (Python 3.11). Every package is pinned, so each build of dist/consumer.zip has the same code.
+attrs==26.1.0
+boto3==1.44.22
+botocore==1.44.22
+jmespath==1.1.0
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
+python-dateutil==2.9.0.post0
+referencing==0.37.0
+rpds-py==2026.9.1
+s3transfer==0.19.3
+six==1.17.0
+typing-extensions==4.16.0
+urllib3==2.8.0

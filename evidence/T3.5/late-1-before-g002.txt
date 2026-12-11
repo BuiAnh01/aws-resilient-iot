@@ -1,0 +1,5 @@
+Part 1: key + hash, day 2026-12-10, Parquet table cc_dev.telemetry_g002
+  DynamoDB: 5
+  raw: 5
+  Parquet: 5
+  DynamoDB items with complete=false: 0

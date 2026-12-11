@@ -1,10 +1,6 @@
-# Development dependencies shared by project contributors.
-# Examples include testing, linting, formatting, and debugging tools.
-# Packages required by application code belong in requirement.txt.
-#
-# Install runtime and development dependencies with:
-#   python -m pip install -r requirement-dev.txt
-
--r requirement.txt
-
-# Add development-only packages below as needed.
+# Local tools: tests, simulator, scripts and the firmware build.
+-r requirements.txt
+matplotlib==3.11.2
+paho-mqtt==2.2.0
+platformio==6.2.0
+pyserial==3.5

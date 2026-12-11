@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "devices": [
+    {
+      "device_id": "sim-001",
+      "thing_name": "sim-001",
+      "client_id": "sim-001",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "sim-dev-01"
+    }
+  ]
+}

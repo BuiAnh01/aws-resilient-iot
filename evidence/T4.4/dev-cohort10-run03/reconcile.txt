@@ -1,0 +1,13 @@
+﻿MISSING in DynamoDB: sim-load-004 seq=23
+MISSING in DynamoDB: sim-load-003 seq=23
+MISSING in DynamoDB: sim-load-010 seq=24
+MISSING in DynamoDB: sim-load-004 seq=24
+MISSING in DynamoDB: sim-load-001 seq=24
+MISSING in DynamoDB: sim-load-002 seq=24
+MISSING in DynamoDB: sim-load-005 seq=24
+MISSING in DynamoDB: sim-load-003 seq=24
+MISSING in DynamoDB: sim-load-007 seq=24
+MISSING in DynamoDB: sim-load-008 seq=24
+MISSING in DynamoDB: sim-load-009 seq=24
+MISSING in DynamoDB: sim-load-006 seq=24
+38/50 samples complete in DynamoDB and S3 with matching hash

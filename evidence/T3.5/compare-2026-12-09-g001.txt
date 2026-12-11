@@ -1,0 +1,18 @@
+Part 1: key + hash, day 2026-12-09, Parquet table cc_dev.telemetry_g001
+  DynamoDB: 1892
+  raw: 1892
+  Parquet: 1892
+  DynamoDB items with complete=false: 0
+Part 2: three questions
+  Q1 latest sample: MATCH
+    DynamoDB: [(559, '38130417bc0625a176abe5f8f2301fb5248ef4db4fc68704126970f9326e80eb')]
+    raw: [(559, '38130417bc0625a176abe5f8f2301fb5248ef4db4fc68704126970f9326e80eb')]
+    Parquet: [(559, '38130417bc0625a176abe5f8f2301fb5248ef4db4fc68704126970f9326e80eb')]
+  Q2 seq 400-450: MATCH
+    DynamoDB: 48 rows
+    raw: 48 rows
+    Parquet: 48 rows
+  Q3 run 'load' aggregate: MATCH
+    DynamoDB: [(1688, 22.016, 31.999, 26.997)]
+    raw: [(1688, 22.016, 31.999, 26.997)]
+    Parquet: [(1688, 22.016, 31.999, 26.997)]

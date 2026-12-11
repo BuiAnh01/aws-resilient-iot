@@ -1,0 +1,8 @@
+Part 1: key + hash, day 2026-12-10, Parquet table cc_dev.telemetry_g002
+  DynamoDB: 7
+  raw: 7
+  Parquet: 5
+  MISSING in Parquet: ('sim-001', 1796875001, '1e8476a0aae385d4deef75595ba0a0236c2fd4cce133066b7c38f0835dbb8260')
+  MISSING in Parquet: ('sim-001', 1796875008, 'd96a86e577e3fc9d1621ee442123304e91845dfced07e49b172f8e5c1511bdc7')
+  DynamoDB items with complete=false: 0
+Part 2 skipped: no esp32-01 or run 'load' data on 2026-12-10

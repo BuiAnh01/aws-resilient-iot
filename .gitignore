@@ -4,6 +4,7 @@
 !.env.example
 secrets/
 credentials/
+.local/
 *.key
 *.pem
 *.p12
@@ -15,6 +16,12 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .ruff_cache/
+.codegraph/
+firmware/sdkconfig
+firmware/sdkconfig.old
+firmware/sdkconfig.p0
+firmware/sdkconfig.p0.old
+.pio/
 node_modules/
 build/
 dist/
@@ -26,5 +33,9 @@ dist/
 !*.example.tfvars
 .DS_Store
 Thumbs.db
+.vscode/
 
 # Evidence is intentionally NOT ignored: review and redact before committing.
+
+# ESP-IDF managed dependencies are restored using the tracked lock file.
+firmware/managed_components/

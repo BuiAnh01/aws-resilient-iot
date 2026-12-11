@@ -1,0 +1,821 @@
+{
+  "schema_version": 1,
+  "devices": [
+    {
+      "device_id": "sim-001",
+      "thing_name": "sim-001",
+      "client_id": "sim-001",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "sim-dev-01"
+    },
+    {
+      "device_id": "esp32-01",
+      "thing_name": "esp32-01",
+      "client_id": "esp32-01",
+      "env": "dev",
+      "source": "real",
+      "run_id": "esp32-dev-01"
+    },
+    {
+      "device_id": "sim-load-001",
+      "thing_name": "sim-load-001",
+      "client_id": "sim-load-001",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-002",
+      "thing_name": "sim-load-002",
+      "client_id": "sim-load-002",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-003",
+      "thing_name": "sim-load-003",
+      "client_id": "sim-load-003",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-004",
+      "thing_name": "sim-load-004",
+      "client_id": "sim-load-004",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-005",
+      "thing_name": "sim-load-005",
+      "client_id": "sim-load-005",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-006",
+      "thing_name": "sim-load-006",
+      "client_id": "sim-load-006",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-007",
+      "thing_name": "sim-load-007",
+      "client_id": "sim-load-007",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-008",
+      "thing_name": "sim-load-008",
+      "client_id": "sim-load-008",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-009",
+      "thing_name": "sim-load-009",
+      "client_id": "sim-load-009",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-010",
+      "thing_name": "sim-load-010",
+      "client_id": "sim-load-010",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-011",
+      "thing_name": "sim-load-011",
+      "client_id": "sim-load-011",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-012",
+      "thing_name": "sim-load-012",
+      "client_id": "sim-load-012",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-013",
+      "thing_name": "sim-load-013",
+      "client_id": "sim-load-013",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-014",
+      "thing_name": "sim-load-014",
+      "client_id": "sim-load-014",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-015",
+      "thing_name": "sim-load-015",
+      "client_id": "sim-load-015",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-016",
+      "thing_name": "sim-load-016",
+      "client_id": "sim-load-016",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-017",
+      "thing_name": "sim-load-017",
+      "client_id": "sim-load-017",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-018",
+      "thing_name": "sim-load-018",
+      "client_id": "sim-load-018",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-019",
+      "thing_name": "sim-load-019",
+      "client_id": "sim-load-019",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-020",
+      "thing_name": "sim-load-020",
+      "client_id": "sim-load-020",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-021",
+      "thing_name": "sim-load-021",
+      "client_id": "sim-load-021",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-022",
+      "thing_name": "sim-load-022",
+      "client_id": "sim-load-022",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-023",
+      "thing_name": "sim-load-023",
+      "client_id": "sim-load-023",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-024",
+      "thing_name": "sim-load-024",
+      "client_id": "sim-load-024",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-025",
+      "thing_name": "sim-load-025",
+      "client_id": "sim-load-025",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-026",
+      "thing_name": "sim-load-026",
+      "client_id": "sim-load-026",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-027",
+      "thing_name": "sim-load-027",
+      "client_id": "sim-load-027",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-028",
+      "thing_name": "sim-load-028",
+      "client_id": "sim-load-028",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-029",
+      "thing_name": "sim-load-029",
+      "client_id": "sim-load-029",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-030",
+      "thing_name": "sim-load-030",
+      "client_id": "sim-load-030",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-031",
+      "thing_name": "sim-load-031",
+      "client_id": "sim-load-031",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-032",
+      "thing_name": "sim-load-032",
+      "client_id": "sim-load-032",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-033",
+      "thing_name": "sim-load-033",
+      "client_id": "sim-load-033",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-034",
+      "thing_name": "sim-load-034",
+      "client_id": "sim-load-034",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-035",
+      "thing_name": "sim-load-035",
+      "client_id": "sim-load-035",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-036",
+      "thing_name": "sim-load-036",
+      "client_id": "sim-load-036",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-037",
+      "thing_name": "sim-load-037",
+      "client_id": "sim-load-037",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-038",
+      "thing_name": "sim-load-038",
+      "client_id": "sim-load-038",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-039",
+      "thing_name": "sim-load-039",
+      "client_id": "sim-load-039",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-040",
+      "thing_name": "sim-load-040",
+      "client_id": "sim-load-040",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-041",
+      "thing_name": "sim-load-041",
+      "client_id": "sim-load-041",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-042",
+      "thing_name": "sim-load-042",
+      "client_id": "sim-load-042",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-043",
+      "thing_name": "sim-load-043",
+      "client_id": "sim-load-043",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-044",
+      "thing_name": "sim-load-044",
+      "client_id": "sim-load-044",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-045",
+      "thing_name": "sim-load-045",
+      "client_id": "sim-load-045",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-046",
+      "thing_name": "sim-load-046",
+      "client_id": "sim-load-046",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-047",
+      "thing_name": "sim-load-047",
+      "client_id": "sim-load-047",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-048",
+      "thing_name": "sim-load-048",
+      "client_id": "sim-load-048",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-049",
+      "thing_name": "sim-load-049",
+      "client_id": "sim-load-049",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-050",
+      "thing_name": "sim-load-050",
+      "client_id": "sim-load-050",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-051",
+      "thing_name": "sim-load-051",
+      "client_id": "sim-load-051",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-052",
+      "thing_name": "sim-load-052",
+      "client_id": "sim-load-052",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-053",
+      "thing_name": "sim-load-053",
+      "client_id": "sim-load-053",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-054",
+      "thing_name": "sim-load-054",
+      "client_id": "sim-load-054",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-055",
+      "thing_name": "sim-load-055",
+      "client_id": "sim-load-055",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-056",
+      "thing_name": "sim-load-056",
+      "client_id": "sim-load-056",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-057",
+      "thing_name": "sim-load-057",
+      "client_id": "sim-load-057",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-058",
+      "thing_name": "sim-load-058",
+      "client_id": "sim-load-058",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-059",
+      "thing_name": "sim-load-059",
+      "client_id": "sim-load-059",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-060",
+      "thing_name": "sim-load-060",
+      "client_id": "sim-load-060",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-061",
+      "thing_name": "sim-load-061",
+      "client_id": "sim-load-061",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-062",
+      "thing_name": "sim-load-062",
+      "client_id": "sim-load-062",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-063",
+      "thing_name": "sim-load-063",
+      "client_id": "sim-load-063",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-064",
+      "thing_name": "sim-load-064",
+      "client_id": "sim-load-064",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-065",
+      "thing_name": "sim-load-065",
+      "client_id": "sim-load-065",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-066",
+      "thing_name": "sim-load-066",
+      "client_id": "sim-load-066",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-067",
+      "thing_name": "sim-load-067",
+      "client_id": "sim-load-067",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-068",
+      "thing_name": "sim-load-068",
+      "client_id": "sim-load-068",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-069",
+      "thing_name": "sim-load-069",
+      "client_id": "sim-load-069",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-070",
+      "thing_name": "sim-load-070",
+      "client_id": "sim-load-070",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-071",
+      "thing_name": "sim-load-071",
+      "client_id": "sim-load-071",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-072",
+      "thing_name": "sim-load-072",
+      "client_id": "sim-load-072",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-073",
+      "thing_name": "sim-load-073",
+      "client_id": "sim-load-073",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-074",
+      "thing_name": "sim-load-074",
+      "client_id": "sim-load-074",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-075",
+      "thing_name": "sim-load-075",
+      "client_id": "sim-load-075",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-076",
+      "thing_name": "sim-load-076",
+      "client_id": "sim-load-076",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-077",
+      "thing_name": "sim-load-077",
+      "client_id": "sim-load-077",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-078",
+      "thing_name": "sim-load-078",
+      "client_id": "sim-load-078",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-079",
+      "thing_name": "sim-load-079",
+      "client_id": "sim-load-079",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-080",
+      "thing_name": "sim-load-080",
+      "client_id": "sim-load-080",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-081",
+      "thing_name": "sim-load-081",
+      "client_id": "sim-load-081",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-082",
+      "thing_name": "sim-load-082",
+      "client_id": "sim-load-082",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-083",
+      "thing_name": "sim-load-083",
+      "client_id": "sim-load-083",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-084",
+      "thing_name": "sim-load-084",
+      "client_id": "sim-load-084",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-085",
+      "thing_name": "sim-load-085",
+      "client_id": "sim-load-085",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-086",
+      "thing_name": "sim-load-086",
+      "client_id": "sim-load-086",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-087",
+      "thing_name": "sim-load-087",
+      "client_id": "sim-load-087",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-088",
+      "thing_name": "sim-load-088",
+      "client_id": "sim-load-088",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-089",
+      "thing_name": "sim-load-089",
+      "client_id": "sim-load-089",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-090",
+      "thing_name": "sim-load-090",
+      "client_id": "sim-load-090",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-091",
+      "thing_name": "sim-load-091",
+      "client_id": "sim-load-091",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-092",
+      "thing_name": "sim-load-092",
+      "client_id": "sim-load-092",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-093",
+      "thing_name": "sim-load-093",
+      "client_id": "sim-load-093",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-094",
+      "thing_name": "sim-load-094",
+      "client_id": "sim-load-094",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-095",
+      "thing_name": "sim-load-095",
+      "client_id": "sim-load-095",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-096",
+      "thing_name": "sim-load-096",
+      "client_id": "sim-load-096",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-097",
+      "thing_name": "sim-load-097",
+      "client_id": "sim-load-097",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-098",
+      "thing_name": "sim-load-098",
+      "client_id": "sim-load-098",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-099",
+      "thing_name": "sim-load-099",
+      "client_id": "sim-load-099",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-100",
+      "thing_name": "sim-load-100",
+      "client_id": "sim-load-100",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    }
+  ]
+}

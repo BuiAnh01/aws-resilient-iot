@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "devices": [
+    {
+      "device_id": "sim-load-001",
+      "thing_name": "sim-load-001",
+      "client_id": "sim-load-001",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-002",
+      "thing_name": "sim-load-002",
+      "client_id": "sim-load-002",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-003",
+      "thing_name": "sim-load-003",
+      "client_id": "sim-load-003",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-004",
+      "thing_name": "sim-load-004",
+      "client_id": "sim-load-004",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-005",
+      "thing_name": "sim-load-005",
+      "client_id": "sim-load-005",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-006",
+      "thing_name": "sim-load-006",
+      "client_id": "sim-load-006",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-007",
+      "thing_name": "sim-load-007",
+      "client_id": "sim-load-007",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-008",
+      "thing_name": "sim-load-008",
+      "client_id": "sim-load-008",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-009",
+      "thing_name": "sim-load-009",
+      "client_id": "sim-load-009",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    },
+    {
+      "device_id": "sim-load-010",
+      "thing_name": "sim-load-010",
+      "client_id": "sim-load-010",
+      "env": "dev",
+      "source": "simulated",
+      "run_id": "load"
+    }
+  ]
+}
